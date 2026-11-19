@@ -7,7 +7,7 @@ import { DATA_DIR, ensureDirs } from "@/lib/paths";
 
 /**
  * Banco: Turso (SQLite na nuvem) quando DATABASE_URL está definida, senão o arquivo local
- * data/hitzz.db. O mesmo banco é usado pelo dashboard na Vercel e pelo seu Mac (worker).
+ * data/hitzz.db. O mesmo banco é usado pelo dashboard na Vercel e pelo worker (rotina semanal na nuvem ou Mac).
  */
 type DB = LibSQLDatabase<typeof schema> & { $client: Client };
 

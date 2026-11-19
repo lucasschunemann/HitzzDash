@@ -1,6 +1,6 @@
 # UseHitzz · Inteligência de conteúdo
 
-Plataforma local que coleta os Reels mais recentes dos concorrentes e referências da UseHitzz (calçados, Blumenau/SC), transcreve, analisa estrutura e desempenho com IA, encontra os padrões que importam e gera roteiros originais com base nesses dados.
+Plataforma que coleta os Reels mais recentes dos concorrentes e referências da UseHitzz (calçados, Blumenau/SC), transcreve, analisa estrutura e desempenho com IA, encontra os padrões que importam e gera roteiros originais com base nesses dados.
 
 A pergunta que ela responde toda semana: **o que produzir a seguir, e por quê.**
 
@@ -30,6 +30,8 @@ O app escolhe sozinho, pelas chaves presentes no `.env`:
 No modo gratuito, a coleta e a transcrição continuam automáticas. Os vídeos chegam até "aguardando Claude Code". Aí você abre o Claude Code na pasta do projeto e diz:
 
 > **processe os pendentes do Hitzz**
+
+Em produção, quem diz isso é a [rotina semanal na nuvem](#rotina-semanal-na-nuvem), toda segunda. Você só precisa fazer à mão para adiantar algo no meio da semana.
 
 A skill (`.claude/skills/hitzz/SKILL.md`) usa o CLI `npm run cc -- …`, que:
 - prepara cada vídeo em `data/claude-code/videos/<id>/`: uma **folha de contato** (os frames-chave numa única imagem, numerados com o tempo, para gastar pouco do plano) e um `input.json` com métricas, score e transcrição;
@@ -64,10 +66,10 @@ Produção local: `npm run build && npm start`.
 | `npm test` | Testes (score de outlier, padrões, normalização do Apify, detecção de fala) |
 | `npm run smoke` | Teste de ponta a ponta do pipeline de mídia sem APIs pagas (ver abaixo) |
 | `npm run setup:whisper` | Instala o whisper.cpp e baixa os modelos em `models/` |
-| `npm run cc -- work` | Worker do Mac: roda a fila (coletas, Whisper, frames) e grava as imagens comprimidas no banco |
+| `npm run cc -- work` | Worker: roda a fila (coletas, Whisper, frames) e grava as imagens comprimidas no banco. Usado pela rotina semanal na nuvem, ou à mão no Mac |
 | `npm run cc -- status` | CLI do modo Claude Code (usado pela skill `hitzz`) |
 | `npm run db:setup` | Migra o banco (local ou Turso) e carrega a demo se estiver vazio |
-| `npm run db:copy-to-cloud` | Copia o banco local do Mac para o Turso |
+| `npm run db:copy-to-cloud` | Copia um banco local (`data/`) para o Turso |
 | `npm run typecheck` | Tipos (gera os tipos de rota do Next antes) |
 | `npm run lint` | ESLint |
 | `npm run db:generate` | Gera migração após mudar `src/db/schema.ts` |
@@ -92,29 +94,30 @@ Medido: **~4,5 mil tokens por vídeo** em lotes de 24, contra ~12,5 mil no fluxo
 
 ## Publicar para a equipe (Vercel)
 
-O dashboard roda na **Vercel (plano Hobby)** e o trabalho pesado fica no **Mac**. Os dois usam o mesmo banco na nuvem.
+Tudo roda na nuvem: o dashboard fica na **Vercel (plano Hobby)** e o trabalho pesado (coleta, Whisper, frames, análise) roda **uma vez por semana** numa rotina do Claude Code num ambiente de nuvem da Anthropic (ver [Rotina semanal na nuvem](#rotina-semanal-na-nuvem)). Os dois usam o mesmo banco no Turso. O Mac não é necessário; ele só serve para processar algo fora da semana, se você quiser.
 
 ```
 Equipe ──(senha)──▶ Vercel: dashboard, padrões, roteiros, pedidos
                           │   lê e grava
                           ▼
-                    Turso (SQLite na nuvem) ◀── Mac: coleta (Apify), Whisper, frames,
-                    dados + imagens WebP         análise no Claude Code
+                    Turso (SQLite na nuvem) ◀── Rotina semanal (segunda, 3h): coleta (Apify),
+                    dados + imagens WebP         Whisper, frames, análise, resumo e roteiros
 ```
 
-- Na Vercel não há disco nem processo contínuo. "Coletar", "Atualizar agora" e "Reprocessar" apenas **enfileiram** o trabalho no banco. O Mac executa com `npm run cc -- work`, ou dizendo "processe os pendentes do Hitzz" no Claude Code. A barra lateral mostra quando o Mac processou pela última vez.
+- Na Vercel não há disco nem processo contínuo. "Coletar", "Atualizar agora", "Reprocessar" e os pedidos de roteiro apenas **enfileiram** o trabalho no banco. A rotina da segunda seguinte processa tudo. Para adiantar, rode `npm run cc -- work` (ou diga "processe os pendentes do Hitzz" no Claude Code) numa máquina com o `.env` do Turso: o Mac ou uma sessão de nuvem no mesmo ambiente da rotina. A barra lateral mostra quando a fila foi processada pela última vez.
 - O que roda na hora, mesmo na Vercel: navegar pelos dados, reclassificar hooks, gerenciar contas, pedir roteiros, gerar o esqueleto sem IA e recalcular o resumo pelos números.
 - **Login e papéis**: `DASHBOARD_PASSWORD` é a senha da equipe (só leitura) e `OWNER_PASSWORD` a do dono. Só o dono coleta, pede análise/roteiro/resumo ao Claude, gerencia contas e mexe em configurações; isso é verificado no servidor (a equipe recebe 403) e os botões somem da tela. A equipe consulta tudo, inclusive os 10 roteiros base que chegam toda segunda; gerar roteiro é só do administrador. Sem `OWNER_PASSWORD`, ninguém na Vercel é dono. Localmente, sem senha, você é o dono. Sem `DASHBOARD_PASSWORD`, a Vercel não serve nada.
-- **Atualização da tela**: a cada 20 s na Vercel (funções serverless não mantêm SSE); em tempo real no Mac.
+- **Atualização da tela**: a cada 20 s na Vercel (funções serverless não mantêm SSE); em tempo real rodando local (`npm run dev`).
 
 ### Passo a passo
 
 1. `npx vercel login`, depois `npx vercel` na pasta do projeto (cria o projeto e faz o primeiro deploy).
 2. No painel da Vercel, em **Storage**: crie um banco **Turso** (Marketplace, plano grátis) e conecte ao projeto. A Vercel cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`.
 3. Em **Settings → Environment Variables**, adicione `DASHBOARD_PASSWORD` (equipe) e `OWNER_PASSWORD` (você).
-4. No Mac: `npx vercel env pull .env.vercel` e copie essas variáveis para o `.env` (o Mac precisa escrever no mesmo banco).
+4. Na sua máquina: `npx vercel env pull .env.vercel` e copie essas variáveis para o `.env` (para rodar os passos 5 e 6 no mesmo banco).
 5. `npm run db:setup` (cria as tabelas no Turso), e `npm run db:copy-to-cloud` se já houver dados locais.
-6. `npm run cc -- work` (grava as imagens comprimidas no banco) e `npx vercel --prod`.
+6. `npm run cc -- work` (grava as imagens comprimidas no banco).
+7. Configure o ambiente de nuvem e a rotina semanal (seção abaixo). A partir daí, nada depende da sua máquina.
 
 **Deploy automático:** o projeto na Vercel está conectado ao GitHub (`lucasschunemann/HitzzDash`). Cada push na `main` publica em produção; outros branches geram preview. Não é preciso rodar `vercel deploy`.
 
@@ -124,7 +127,7 @@ Os limites do plano Hobby (banda, execuções) cobrem com folga o uso de uma equ
 
 ## Rotina semanal na nuvem
 
-Toda segunda-feira às 3h (horário de Brasília) uma rotina do Claude Code roda num ambiente de nuvem da Anthropic, sem depender do Mac. Ela clona este repositório, roda `npm ci` e segue a skill `hitzz`: coleta pela Apify, Whisper, frames, análise dos vídeos, resumo semanal e roteiros pedidos. Tudo é gravado no Turso, e o site atualiza sozinho. O uso sai da assinatura do Claude do dono.
+É o motor do HitzzDash. Toda segunda-feira às 3h (horário de Brasília) uma rotina do Claude Code roda num ambiente de nuvem da Anthropic, sem depender de nenhuma máquina sua. Ela clona este repositório, roda `npm ci` e segue a skill `hitzz`: coleta pela Apify, Whisper, frames, análise dos vídeos, resumo semanal e roteiros pedidos. Tudo é gravado no Turso, e o site atualiza sozinho. O uso sai da assinatura do Claude do dono.
 
 O ambiente de nuvem (claude.ai/code → seletor de ambiente → **Add cloud environment**) precisa de:
 
@@ -137,7 +140,7 @@ O ambiente de nuvem (claude.ai/code → seletor de ambiente → **Add cloud envi
 | Decisão | Por quê |
 |---|---|
 | **Next.js 16 (App Router) + TypeScript + Tailwind 4** | Um processo só serve UI, API e worker. Server Components leem o SQLite direto, sem camada extra. |
-| **SQLite via libSQL + Drizzle** | Arquivo local em `data/` no Mac, ou **Turso** (SQLite na nuvem) quando `DATABASE_URL`/`TURSO_DATABASE_URL` está definida. O mesmo código atende o Mac e a Vercel. Migrações versionadas em `drizzle/`. |
+| **SQLite via libSQL + Drizzle** | Arquivo local em `data/` (desenvolvimento), ou **Turso** (SQLite na nuvem) quando `DATABASE_URL`/`TURSO_DATABASE_URL` está definida. O mesmo código atende o uso local, a Vercel e a rotina na nuvem. Migrações versionadas em `drizzle/`. |
 | **Fila persistida no próprio SQLite, worker dentro do processo** | Sem Redis. Jobs têm `status`, tentativas, `runAfter` (backoff) e deduplicação por chave. Ao reiniciar, jobs que estavam rodando voltam para a fila. |
 | **SSE (`/api/events`) + `router.refresh()`** | Toda escrita registra um evento em `change_log`; o navegador recebe e re-renderiza a página sem recarregar. |
 | **Radix + Motion + cmdk + sonner** | Primitivas acessíveis (teclado, foco, ARIA), animações com spring, menu Cmd+K e toasts. |
@@ -236,12 +239,12 @@ Na primeira execução, o banco recebe **158 vídeos sintéticos** distribuídos
 
 ## Limitações conhecidas
 
-- **Modo gratuito**: a análise depende de você pedir no Claude Code (não roda sozinha na agenda) e consome o limite do seu plano do Claude. A folha de contato reduz isso a uma imagem por vídeo. O Whisper local é um pouco menos preciso que o Scribe em áudio ruidoso.
+- **Cadência semanal**: no modo gratuito, coleta e análise rodam uma vez por semana, na rotina de segunda. Pedidos feitos no site no meio da semana esperam a próxima rotina, a menos que alguém rode `npm run cc -- work` antes. A rotina consome o limite do plano do Claude do dono. A folha de contato reduz isso a uma imagem por vídeo. O Whisper local é um pouco menos preciso que o Scribe em áudio ruidoso.
 - **As integrações pagas não foram exercitadas com chaves reais nesta máquina** (não havia `APIFY_TOKEN`, `ELEVENLABS_API_KEY` nem `ANTHROPIC_API_KEY`). Endpoints, parâmetros e schemas foram conferidos na documentação e nos builds atuais dos actors; o código trata erros de autenticação, crédito e limite com mensagens claras. A primeira coleta real é o teste que falta.
 - Compartilhamentos só vêm com `includeSharesCount`, recurso pago do actor; está desligado por padrão.
 - A curva de maturação é uma aproximação fixa (τ = 24 h). Com snapshots acumulados ao longo de semanas dá para calibrá-la por conta.
 - Com 4 concorrentes, muita coisa é estilo de uma marca só. A interface mostra n, contas e intervalo de confiança para não vender correlação fraca como padrão; adicionar referências melhora a base.
-- A fila roda dentro do processo do Next: para coleta agendada, o app precisa estar aberto (ou rodando com `npm start` num servidor).
+- Rodando local, a fila e a agenda sobem dentro do processo do Next (`instrumentation.ts`). Na Vercel não sobem: quem processa é a rotina semanal.
 - A detecção de "letra de música" é heurística (áudio licenciado + eventos de música do Scribe); o Claude revisa isso na análise.
 
 ## Estrutura

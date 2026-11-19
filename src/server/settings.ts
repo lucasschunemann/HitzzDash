@@ -24,7 +24,7 @@ export const SETTING_DEFAULTS = {
   /** Semana (segunda, AAAA-MM-DD) do último lote de roteiros base gerado. */
   weeklyScriptsBatch: "",
   lastScheduledRunAt: 0,
-  /** Última vez que um worker (Mac) processou a fila. */
+  /** Última vez que um worker (rotina na nuvem ou Mac) processou a fila. */
   workerLastSeenAt: 0,
 };
 export type Settings = typeof SETTING_DEFAULTS;

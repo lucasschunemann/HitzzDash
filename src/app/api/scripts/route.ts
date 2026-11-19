@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     const r = await createScriptRequest(input);
     return Response.json({ ok: true, requestId: r.id });
   }
-  // O esqueleto heurístico é só cálculo: gera na hora (inclusive na Vercel, sem depender do Mac).
+  // O esqueleto heurístico é só cálculo: gera na hora (inclusive na Vercel, sem esperar a rotina).
   if (b.via === "heuristic") {
     try {
       const row = await generateScript(input, { heuristic: true });
