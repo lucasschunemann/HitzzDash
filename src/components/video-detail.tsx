@@ -6,15 +6,15 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { ExternalLink, ChevronRight, RotateCw, Sparkles, Pin, BadgeDollarSign, EyeOff, Mic, Music2, Captions, Image as ImageIcon, Brain, Download, Clock } from "lucide-react";
+import { ExternalLink, ChevronRight, RotateCw, Pin, BadgeDollarSign, EyeOff, Mic, Captions, Image as ImageIcon, Brain, Download } from "lucide-react";
 import type { VideoDetailData } from "@/server/detail";
 import { BEAT_ROLES, AUDIO_KIND_LABEL } from "@/lib/analysis-schema";
-import { HOOK_TYPES, hookLabel, themeLabel, formatLabel, ctaLabel, offerLabel, CONFIDENCE, GROUPS } from "@/lib/taxonomy";
+import { HOOK_TYPES, hookLabel, themeLabel, formatLabel, ctaLabel, offerLabel, CONFIDENCE } from "@/lib/taxonomy";
 import { BAND_LABEL } from "@/lib/scoring";
-import { fmtInt, fmtCompact, fmtRatio, fmtScore, fmtPct, fmtDateTime, fmtDuration, fmtAgo } from "@/lib/format";
+import { fmtInt, fmtCompact, fmtRatio, fmtPct, fmtDateTime, fmtDuration, fmtAgo } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { BandBadge, BAND_VAR, DemoBadge } from "./badges";
-import { Button, Pill, Skeleton, Tip } from "./ui";
+import { Button, Pill, RollingNumber, Skeleton, Tip } from "./ui";
 import { useOwner } from "./shell";
 import { FlyingThumb } from "./peek";
 
@@ -30,20 +30,20 @@ const FLAG_LABEL: Record<string, string> = {
   projected: "projeção (< 48h)",
 };
 
-export function VideoDetail({ data, compact, origin }: { data: VideoDetailData; compact?: boolean; heroRef?: unknown; origin?: Origin }) {
+export function VideoDetail({ data, compact, origin }: { data: VideoDetailData; compact?: boolean; origin?: Origin }) {
   const owner = useOwner();
   const { row, analysis: a } = data;
   const heroRef = useRef<HTMLDivElement>(null);
   const [flying, setFlying] = useState(Boolean(origin?.thumb));
   const land = useCallback(() => setFlying(false), []);
-  const pad = compact ? "px-5" : "px-0";
+  const pad = compact ? "px-5 md:px-8" : "px-0";
 
   return (
-    <article className={cn("pb-10", compact ? "pt-5" : "")}>
+    <article className={cn("pb-10", compact ? "pt-2" : "")}>
       {flying && <FlyingThumb origin={origin ?? null} targetRef={heroRef} onDone={land} />}
       {/* Cabeçalho */}
       <div className={cn("flex gap-5", pad, compact ? "flex-row" : "flex-col sm:flex-row")}>
-        <div ref={heroRef} className={cn("relative shrink-0 overflow-hidden rounded-[6px] bg-surface-2 ring-1 ring-hairline", compact ? "h-[210px] w-[118px]" : "aspect-[9/16] w-full max-w-[240px]")} style={{ opacity: flying ? 0 : 1 }}>
+        <div ref={heroRef} className={cn("relative shrink-0 overflow-hidden rounded-[20px] bg-surface-2 shadow-md", compact ? "aspect-[9/16] w-[128px] self-start md:w-[176px]" : "aspect-[9/16] w-full max-w-[280px] self-start")} style={{ opacity: flying ? 0 : 1 }}>
           {data.videoUrl && !compact ? (
             <video src={data.videoUrl} poster={row.thumb ?? undefined} controls playsInline className="size-full object-cover" />
           ) : row.thumb ? (
@@ -60,12 +60,9 @@ export function VideoDetail({ data, compact, origin }: { data: VideoDetailData; 
             <Link href={`/videos?account=${row.accountId}`} className="font-semibold text-ink link-underline">
               @{row.handle}
             </Link>
-            <span>·</span>
-            <span>{GROUPS[row.group]}</span>
-            <span>·</span>
             <span title={fmtDateTime(row.publishedAt)}>{fmtAgo(row.publishedAt)}</span>
           </div>
-          <h2 className={cn("mt-1.5 font-semibold tracking-[-0.015em] text-ink", compact ? "text-[17px] leading-snug" : "text-[22px] leading-tight")}>
+          <h2 className={cn("mt-2 text-balance font-display font-semibold tracking-[-0.025em] text-ink", compact ? "text-[22px] leading-[1.1] md:text-[28px]" : "text-[34px] leading-[1.05] md:text-[44px]")}>
             {a?.hook.onScreenText || a?.hook.spokenText || a?.topic || row.caption?.split("\n")[0] || "Reel sem análise ainda"}
           </h2>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -86,71 +83,83 @@ export function VideoDetail({ data, compact, origin }: { data: VideoDetailData; 
               </Pill>
             )}
           </div>
-          <div className="mt-4 flex items-end gap-5">
-            <div>
-              <div className="text-[11.5px] font-medium text-ink-3">Desempenho</div>
-              <div className="mt-0.5 flex items-center gap-2">
-                <span className="text-[28px] font-semibold tracking-[-0.02em] tabular">{fmtRatio(row.score?.ratio)}</span>
-                <BandBadge band={row.score?.band ?? null} />
-              </div>
-              <div className="text-[12px] text-ink-3">da mediana da conta · score {fmtScore(row.score?.score)}</div>
+          <div className="mt-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-display text-[44px] font-semibold leading-none tracking-[-0.035em] md:text-[56px]">
+                <RollingNumber text={fmtRatio(row.score?.ratio)} />
+              </span>
+              <BandBadge band={row.score?.band ?? null} />
             </div>
-            <div className="hidden sm:block">
-              <div className="text-[11.5px] font-medium text-ink-3">{row.score?.basis === "engagement" ? "Engajamento" : "Views"}</div>
-              <div className="mt-0.5 text-[20px] font-semibold tabular">{row.score?.basis === "engagement" ? fmtCompact((row.likes ?? 0) + (row.comments ?? 0)) : fmtCompact(row.views)}</div>
-            </div>
+            <div className="mt-1.5 text-[13px] text-ink-2">da mediana de @{row.handle}</div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {row.url && (
-              <a href={row.url} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-surface px-2.5 text-[13px] font-medium ring-1 ring-hairline-strong transition-[background-color,transform] hover:bg-hover active:scale-[0.97]">
+              <a href={row.url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-4 text-[13px] font-medium transition-[background-color,transform] duration-300 hover:bg-active active:scale-95">
                 <ExternalLink className="size-3.5" /> Instagram
               </a>
             )}
             {owner && (
-              <Link href={`/scripts?new=1&hook=${row.hookType ?? ""}&theme=${row.theme ?? ""}`} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent px-2.5 text-[13px] font-medium text-on-accent transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.97]">
-                <Sparkles className="size-3.5" /> Roteiro com este padrão
+              <Link href={`/scripts?new=1&hook=${row.hookType ?? ""}&theme=${row.theme ?? ""}`} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-medium text-on-accent transition-[background-color,transform] duration-300 hover:bg-accent-hover active:scale-95">
+                Criar roteiro
               </Link>
             )}
           </div>
         </div>
       </div>
 
-      <div className={cn("mt-10 space-y-10", pad)}>
-        <Properties data={data} />
-        <ScoreExplain data={data} />
+      <div className={cn("mt-8 space-y-10", pad)}>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 shadow-sm sm:grid-cols-4 md:p-6">
+          <Metric label="Views" value={row.views === null ? "ocultas" : fmtCompact(row.views)} />
+          <Metric label="Curtidas" value={fmtCompact(row.likes)} />
+          <Metric label="Comentários" value={fmtCompact(row.comments)} />
+          <Metric label="Engajamento" value={fmtPct(row.score?.engagementRate)} />
+        </dl>
+        {a ? <Verdict data={data} /> : <NoAnalysis data={data} />}
         {a && <HookBlock data={data} />}
         {a && a.beats.length > 0 && <BeatsTimeline data={data} />}
         {data.frames.length > 0 && <Frames data={data} />}
-        {a ? <AnalysisBlocks data={data} /> : <NoAnalysis data={data} />}
+        <Properties data={data} />
+        {a && <AnalysisBlocks data={data} />}
+        <ScoreExplain data={data} />
         <TranscriptBlock data={data} />
-        <PipelineStatus data={data} />
         {data.similar.length > 0 && <Similar data={data} />}
+        <PipelineStatus data={data} />
       </div>
     </article>
   );
 }
 
-function Block({ title, icon, children, defaultOpen = true, aside }: { title: string; icon?: ReactNode; children: ReactNode; defaultOpen?: boolean; aside?: ReactNode }) {
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col-reverse justify-end">
+      <dt className="mt-1 text-[12.5px] text-ink-3">{label}</dt>
+      <dd className="font-display text-[24px] font-semibold leading-none tracking-[-0.02em] tabular text-ink">{value}</dd>
+    </div>
+  );
+}
+
+function Block({ title, children, defaultOpen = true, aside }: { title: string; children: ReactNode; defaultOpen?: boolean; aside?: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen}>
-      <div className="mb-2 flex items-center gap-2">
-        <Collapsible.Trigger className="group -ml-1 flex items-center gap-1.5 rounded-[5px] px-1 py-0.5 text-[13px] font-semibold text-ink hover:bg-hover">
-          <ChevronRight className={cn("size-3.5 text-ink-3 transition-transform duration-200", open && "rotate-90")} />
-          {icon}
+      <div className="flex items-center gap-2">
+        <Collapsible.Trigger className="group -mx-2 flex flex-1 items-center gap-2 rounded-[12px] px-2 py-1 text-left font-display text-[20px] font-semibold tracking-[-0.015em] text-ink transition-colors hover:bg-hover">
           {title}
+          <ChevronRight className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-300 ease-[var(--ease-out)]", open && "rotate-90")} />
         </Collapsible.Trigger>
-        {aside && <div className="ml-auto">{aside}</div>}
+        {aside}
       </div>
-      <Collapsible.Content className="overflow-hidden data-[state=closed]:hidden">{children}</Collapsible.Content>
+      <Collapsible.Content className="collapse-content overflow-hidden">
+        <div className="pt-3">{children}</div>
+      </Collapsible.Content>
     </Collapsible.Root>
   );
 }
 
 function Prop({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <div className="flex min-h-8 items-center gap-3 rounded-[6px] px-1 text-[13px] hover:bg-hover">
-      <div className="w-36 shrink-0 text-ink-3" title={hint}>
+    <div className="flex min-h-11 items-center gap-3 border-b border-hairline py-1.5 text-[13.5px] last:border-0">
+      <div className="w-32 shrink-0 text-ink-2 md:w-40" title={hint}>
         {label}
       </div>
       <div className="min-w-0 flex-1 text-ink">{children}</div>
@@ -173,7 +182,8 @@ function Properties({ data }: { data: VideoDetailData }) {
   };
   const audio = a?.audio.kind ? AUDIO_KIND_LABEL[a.audio.kind] : data.transcript?.speechKind === "speech" ? "Fala" : data.transcript ? "Sem fala" : "—";
   return (
-    <section aria-label="Propriedades">
+    <Block title="Ficha do vídeo">
+      <div className="rounded-[24px] bg-surface px-5 py-1 shadow-sm">
       <Prop label="Tipo de hook" hint="Classificado pela IA; você pode corrigir">
         {row.hookType ? (
           <span className="flex items-center gap-2">
@@ -181,7 +191,7 @@ function Properties({ data }: { data: VideoDetailData }) {
               value={row.hookManual ? (row.hookType ?? "") : row.hookType ?? ""}
               onChange={(e) => setHook(e.target.value)}
               disabled={saving}
-              className="-ml-1 h-7 max-w-full rounded-[5px] bg-transparent px-1 text-[13px] font-medium text-ink hover:bg-hover focus:bg-surface-2"
+              className="-ml-1 h-7 max-w-full rounded-[9px] bg-transparent px-1 text-[13px] font-medium text-ink hover:bg-hover focus:bg-surface-2"
               aria-label="Reclassificar tipo de hook"
             >
               {Object.entries(HOOK_TYPES).map(([k, v]) => (
@@ -203,18 +213,7 @@ function Properties({ data }: { data: VideoDetailData }) {
       <Prop label="CTA">{ctaLabel(row.ctaType)}{a?.cta.text ? <span className="text-ink-2"> · “{a.cta.text}”</span> : null}</Prop>
       <Prop label="Publicado">{fmtDateTime(row.publishedAt)}</Prop>
       <Prop label="Duração">{fmtDuration(row.durationSec)}</Prop>
-      <Prop label="Views">
-        <span className="tabular">{row.views === null ? <span className="text-ink-3">ocultas pelo Instagram</span> : fmtInt(row.views)}</span>
-      </Prop>
-      <Prop label="Curtidas · comentários">
-        <span className="tabular">
-          {fmtInt(row.likes)} · {fmtInt(row.comments)}
-          {row.shares !== null && <> · {fmtInt(row.shares)} compart.</>}
-        </span>
-      </Prop>
-      <Prop label="Engajamento / view" hint="(curtidas + comentários) ÷ views">
-        <span className="tabular">{fmtPct(row.score?.engagementRate)}</span>
-      </Prop>
+      {row.shares !== null && <Prop label="Compartilhamentos"><span className="tabular">{fmtInt(row.shares)}</span></Prop>}
       <Prop label="Comentários / curtida">
         <span className="tabular">{fmtPct(row.score?.commentsPerLike)}</span>
       </Prop>
@@ -223,7 +222,7 @@ function Properties({ data }: { data: VideoDetailData }) {
       </Prop>
       <Prop label="Áudio">
         {audio}
-        {row.music?.song ? <span className="text-ink-2"> · {row.music.song}{row.music.artist ? ` — ${row.music.artist}` : ""}</span> : row.music?.usesOriginalAudio ? <span className="text-ink-2"> · áudio original</span> : null}
+        {row.music?.song ? <span className="text-ink-2"> · {row.music.song}{row.music.artist ? `, ${row.music.artist}` : ""}</span> : row.music?.usesOriginalAudio ? <span className="text-ink-2"> · áudio original</span> : null}
       </Prop>
       <Prop label="Confiança da análise">
         {row.confidence ? (
@@ -241,7 +240,8 @@ function Properties({ data }: { data: VideoDetailData }) {
           <span className="text-ink-2">{row.hashtags.map((h) => `#${h}`).join(" ")}</span>
         </Prop>
       )}
-    </section>
+      </div>
+    </Block>
   );
 }
 
@@ -252,9 +252,9 @@ function ScoreExplain({ data }: { data: VideoDetailData }) {
   // escala log de 1/8× a 16×
   const pos = (r: number) => Math.min(1, Math.max(0, (Math.log2(r) + 3) / 7));
   return (
-    <Block title="Como o score foi calculado" icon={<Brain className="size-3.5 text-ink-3" />} defaultOpen={false}>
+    <Block title="Como o score foi calculado" defaultOpen={false}>
       {ratio !== null && (
-        <div className="mb-4 rounded-[8px] bg-surface-2/60 p-3.5">
+        <div className="mb-4 rounded-[24px] bg-surface p-5 shadow-sm">
           <div className="relative h-8">
             <div className="absolute inset-x-0 top-3.5 h-1 rounded-full bg-gradient-to-r from-[var(--band-below)] via-[var(--band-normal)] to-[var(--band-breakout)] opacity-50" />
             <div className="absolute top-1.5 h-5 w-px bg-ink-3" style={{ left: `${pos(1) * 100}%` }} title="mediana da conta" />
@@ -303,14 +303,14 @@ function HookBlock({ data }: { data: VideoDetailData }) {
   const a = data.analysis!;
   return (
     <Block title="Hook (primeiros 3 segundos)" aside={<Pill tone={a.hook.strength === "strong" ? "good" : a.hook.strength === "weak" ? "warn" : "neutral"}>{a.hook.strength === "strong" ? "forte" : a.hook.strength === "weak" ? "fraco" : "ok"}</Pill>}>
-      <div className="space-y-2 rounded-[8px] bg-surface-2/60 p-3.5 text-[13px]">
+      <div className="space-y-2 rounded-[24px] bg-surface p-5 shadow-sm text-[13px]">
         {a.hook.onScreenText && (
           <p>
             <span className="mr-2 text-ink-3">
               <Captions className="mr-1 inline size-3.5" />
               Tela
             </span>
-            <span className="font-medium">“{a.hook.onScreenText}”</span>
+            <span className="font-display text-[19px] font-semibold tracking-[-0.015em]">“{a.hook.onScreenText}”</span>
           </p>
         )}
         {a.hook.spokenText && (
@@ -343,8 +343,8 @@ function BeatsTimeline({ data }: { data: VideoDetailData }) {
   const a = data.analysis!;
   const total = Math.max(data.row.durationSec ?? 0, ...a.beats.map((b) => b.end), 1);
   return (
-    <Block title="Estrutura beat a beat" icon={<Clock className="size-3.5 text-ink-3" />}>
-      <div className="mb-3 flex h-7 w-full gap-[2px] overflow-hidden rounded-[6px]" role="img" aria-label={`Linha do tempo: ${a.beats.map((b) => BEAT_ROLES[b.role]).join(", ")}`}>
+    <Block title="Estrutura beat a beat">
+      <div className="mb-3 flex h-9 w-full gap-[3px] overflow-hidden rounded-full" role="img" aria-label={`Linha do tempo: ${a.beats.map((b) => BEAT_ROLES[b.role]).join(", ")}`}>
         {a.beats.map((b, i) => (
           <Tip key={i} content={`${BEAT_ROLES[b.role]} · ${b.start.toFixed(1)}–${b.end.toFixed(1)}s`}>
             <motion.div
@@ -366,7 +366,7 @@ function BeatsTimeline({ data }: { data: VideoDetailData }) {
       <ol className="mt-3 space-y-2.5">
         {a.beats.map((b, i) => (
           <li key={i} className="flex gap-3 text-[13px]">
-            <span className="w-16 shrink-0 pt-px text-[12px] text-ink-3 tabular">
+            <span className="w-20 shrink-0 whitespace-nowrap pt-px text-[12px] text-ink-3 tabular">
               {b.start.toFixed(1)}–{b.end.toFixed(1)}s
             </span>
             <div className="min-w-0">
@@ -389,12 +389,12 @@ function BeatsTimeline({ data }: { data: VideoDetailData }) {
 
 function Frames({ data }: { data: VideoDetailData }) {
   return (
-    <Block title={`Frames-chave (${data.frames.length})`} icon={<ImageIcon className="size-3.5 text-ink-3" />} defaultOpen={false}>
+    <Block title={`Frames-chave (${data.frames.length})`} defaultOpen={false}>
       <div className="scrollbar-thin -mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
         {data.frames.map((f) => (
           <figure key={f.url} className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={f.url} alt={`Frame em ${f.t.toFixed(1)}s`} loading="lazy" className="h-40 w-[90px] rounded-[6px] object-cover ring-1 ring-hairline" />
+            <img src={f.url} alt={`Frame em ${f.t.toFixed(1)}s`} loading="lazy" className="h-52 w-[117px] rounded-[16px] object-cover" />
             <figcaption className="mt-1 text-center text-[11px] text-ink-3 tabular">{f.t.toFixed(1)}s</figcaption>
           </figure>
         ))}
@@ -406,10 +406,10 @@ function Frames({ data }: { data: VideoDetailData }) {
 function List({ items, empty = "—" }: { items: string[]; empty?: string }) {
   if (!items.length) return <p className="text-[13px] text-ink-3">{empty}</p>;
   return (
-    <ul className="space-y-1 text-[13px] text-ink-2">
+    <ul className="space-y-2 text-[14px] leading-relaxed text-ink-2">
       {items.map((x, i) => (
         <li key={i} className="flex gap-2">
-          <span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" />
+          <span className="mt-[9px] size-1 shrink-0 rounded-full bg-ink-3" />
           {x}
         </li>
       ))}
@@ -420,19 +420,19 @@ function List({ items, empty = "—" }: { items: string[]; empty?: string }) {
 function Sub({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h4 className="mb-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-ink-3">{title}</h4>
+      <h4 className="mb-1.5 text-[13.5px] font-semibold text-ink">{title}</h4>
       {children}
     </div>
   );
 }
 
-function AnalysisBlocks({ data }: { data: VideoDetailData }) {
+function Verdict({ data }: { data: VideoDetailData }) {
   const a = data.analysis!;
   return (
     <>
       <Block title="Por que provavelmente performou assim">
-        <p className="text-[14px] font-medium leading-snug text-ink">{a.performance.verdict}</p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <p className="text-[17px] leading-relaxed text-ink">{a.performance.verdict}</p>
+        <div className="mt-5 grid gap-6 sm:grid-cols-2">
           <Sub title="Ajudou">
             <List items={a.performance.drivers} />
           </Sub>
@@ -450,6 +450,14 @@ function AnalysisBlocks({ data }: { data: VideoDetailData }) {
           </p>
         )}
       </Block>
+    </>
+  );
+}
+
+function AnalysisBlocks({ data }: { data: VideoDetailData }) {
+  const a = data.analysis!;
+  return (
+    <>
       <Block title="Tema, ângulo e mecânicas">
         <div className="grid gap-4 sm:grid-cols-2">
           <Sub title="Tema central">
@@ -505,7 +513,7 @@ function AnalysisBlocks({ data }: { data: VideoDetailData }) {
         </div>
       </Block>
       {a.onScreenText.length > 0 && (
-        <Block title="Texto na tela" icon={<Captions className="size-3.5 text-ink-3" />} defaultOpen={false}>
+        <Block title="Texto na tela" defaultOpen={false}>
           <ul className="space-y-1 text-[13px]">
             {a.onScreenText.map((o, i) => (
               <li key={i} className="flex gap-3">
@@ -524,7 +532,7 @@ function AnalysisBlocks({ data }: { data: VideoDetailData }) {
 
 function NoAnalysis({ data }: { data: VideoDetailData }) {
   return (
-    <div className="rounded-[8px] bg-surface-2/60 p-4 text-[13px] text-ink-2">
+    <div className="rounded-[24px] bg-surface p-5 shadow-sm text-[13px] text-ink-2">
       Este vídeo ainda não foi analisado.{" "}
       {data.row.status.analysis === "external" ? (
         <>
@@ -539,7 +547,7 @@ function TranscriptBlock({ data }: { data: VideoDetailData }) {
   const t = data.transcript;
   const kind = t?.speechKind;
   return (
-    <Block title="Transcrição" icon={kind === "speech" ? <Mic className="size-3.5 text-ink-3" /> : <Music2 className="size-3.5 text-ink-3" />} defaultOpen={kind === "speech"}>
+    <Block title="Transcrição" defaultOpen={kind === "speech"}>
       {!t ? (
         <p className="text-[13px] text-ink-3">Sem transcrição{data.row.status.transcript === "blocked" ? ` (${data.row.status.lastError ?? "aguardando configuração"})` : data.row.status.transcript === "skipped" ? " (vídeo indisponível)" : ""}.</p>
       ) : kind === "speech" ? (
@@ -555,7 +563,7 @@ function TranscriptBlock({ data }: { data: VideoDetailData }) {
             : t.text}
         </p>
       ) : (
-        <div className="rounded-[8px] bg-surface-2/60 p-3.5 text-[13px] text-ink-2">
+        <div className="rounded-[24px] bg-surface p-5 shadow-sm text-[13px] text-ink-2">
           <p className="font-medium text-ink">{kind === "lyrics" ? "Só música (letra detectada, não é fala do criador)" : kind === "no_audio" ? "Vídeo sem áudio" : "Sem fala: só trilha/efeitos"}</p>
           <p className="mt-1">A análise usou legenda, texto na tela e a sequência de cenas no lugar da transcrição.</p>
           {kind === "lyrics" && t.text && <p className="mt-2 text-[12.5px] italic text-ink-3">“{t.text.slice(0, 240)}”</p>}
@@ -629,7 +637,7 @@ function Similar({ data }: { data: VideoDetailData }) {
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {data.similar.map((s) => (
           <Link key={s.id} href={`/videos/${encodeURIComponent(s.id)}`} className="group">
-            <div className="aspect-[9/16] overflow-hidden rounded-[6px] bg-surface-2 ring-1 ring-hairline">
+            <div className="aspect-[9/16] overflow-hidden rounded-[14px] bg-surface-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.thumb && <img src={s.thumb} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />}
             </div>
@@ -648,7 +656,7 @@ export function VideoDetailSkeleton() {
   return (
     <div className="space-y-6 p-5">
       <div className="flex gap-5">
-        <Skeleton className="h-[210px] w-[118px] rounded-[14px]" />
+        <Skeleton className="h-[313px] w-[176px] rounded-[20px] max-md:h-[228px] max-md:w-[128px]" />
         <div className="flex-1 space-y-3">
           <Skeleton className="h-3 w-40" />
           <Skeleton className="h-5 w-full" />

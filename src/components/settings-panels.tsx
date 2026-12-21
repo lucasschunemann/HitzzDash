@@ -64,7 +64,7 @@ function Row({ label, hint, children }: { label: string; hint?: ReactNode; child
   );
 }
 
-const input = "h-8 w-24 rounded-[6px] bg-surface-2 px-2.5 text-right text-[13px] ring-1 ring-hairline outline-none focus:ring-2 focus:ring-[var(--focus)] tabular";
+const input = "h-9 w-24 rounded-[12px] bg-surface-2 px-3 text-right text-[14px] outline-none focus:ring-2 focus:ring-[var(--focus)] tabular";
 
 type S = { ownHandle: string; reelsPerAccount: number; baselineN: number; scheduleEnabled: boolean; scheduleIntervalHours: number; scheduleHour: number; includeSharesCount: boolean; keepVideoDays: number; lastScheduledRunAt: number };
 
@@ -111,16 +111,16 @@ export function SettingsForm({ initial, apify }: { initial: S; apify: boolean })
       </Card>
 
       <div>
-        <h3 className="mb-3 text-[14px] font-medium text-ink-2">Agendamento</h3>
+        <h3 className="mb-3 font-display text-[20px] font-semibold tracking-[-0.015em] text-ink">Agendamento</h3>
         <Card className="divide-y divide-hairline">
           <Row label="Coleta automática" hint={apify ? (s.scheduleEnabled ? (next ? `Próxima por volta de ${fmtDateTime(next)}` : "Roda na próxima checagem (a cada minuto)") : "Desligada") : "Precisa de APIFY_TOKEN"}>
             <Switch.Root
               checked={s.scheduleEnabled}
               onCheckedChange={(v) => save({ scheduleEnabled: v }, v ? "Coleta automática ligada" : "Coleta automática desligada")}
-              className="relative h-6 w-10 rounded-full bg-surface-3 transition-colors active:scale-95 data-[state=checked]:bg-brand"
+              className="relative h-[30px] w-[50px] shrink-0 rounded-full bg-surface-3 transition-colors duration-300 data-[state=checked]:bg-brand"
               aria-label="Coleta automática"
             >
-              <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition-[transform,background-color] duration-200 ease-[cubic-bezier(.22,1,.36,1)] data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-on-accent" />
+              <Switch.Thumb className="block size-[26px] translate-x-0.5 rounded-full bg-white shadow-[0_2px_6px_rgba(20,16,14,.25)] transition-transform duration-300 ease-[var(--ease-out)] data-[state=checked]:translate-x-[22px]" />
             </Switch.Root>
           </Row>
           <Row label="Intervalo entre coletas (horas)" hint="24 = uma vez por dia">
@@ -134,7 +134,7 @@ export function SettingsForm({ initial, apify }: { initial: S; apify: boolean })
       </div>
 
       <div>
-        <h3 className="mb-3 text-[14px] font-medium text-ink-2">Coleta e análise</h3>
+        <h3 className="mb-3 font-display text-[20px] font-semibold tracking-[-0.015em] text-ink">Coleta e análise</h3>
         <Card className="divide-y divide-hairline">
           <Row label="Reels por conta a cada coleta" hint="Os já conhecidos só têm métricas atualizadas; só os novos são transcritos e analisados">
             {num("reelsPerAccount")}
@@ -146,8 +146,8 @@ export function SettingsForm({ initial, apify }: { initial: S; apify: boolean })
             {num("keepVideoDays")}
           </Row>
           <Row label="Coletar compartilhamentos" hint="Recurso pago do actor do Apify (includeSharesCount)">
-            <Switch.Root checked={s.includeSharesCount} onCheckedChange={(v) => save({ includeSharesCount: v })} className="relative h-6 w-10 rounded-full bg-surface-3 transition-colors active:scale-95 data-[state=checked]:bg-brand" aria-label="Coletar compartilhamentos">
-              <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition-[transform,background-color] duration-200 ease-[cubic-bezier(.22,1,.36,1)] data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-on-accent" />
+            <Switch.Root checked={s.includeSharesCount} onCheckedChange={(v) => save({ includeSharesCount: v })} className="relative h-[30px] w-[50px] shrink-0 rounded-full bg-surface-3 transition-colors duration-300 data-[state=checked]:bg-brand" aria-label="Coletar compartilhamentos">
+              <Switch.Thumb className="block size-[26px] translate-x-0.5 rounded-full bg-white shadow-[0_2px_6px_rgba(20,16,14,.25)] transition-transform duration-300 ease-[var(--ease-out)] data-[state=checked]:translate-x-[22px]" />
             </Switch.Root>
           </Row>
         </Card>
@@ -179,7 +179,7 @@ export function QueuePanel() {
     <Card className="divide-y divide-hairline">
       {rows.length === 0 && <p className="p-6 text-center text-[13px] text-ink-3">Nenhuma tarefa ainda. Coletas, processamento de vídeos e roteiros aparecem aqui.</p>}
       {rows.slice(0, 40).map((j) => (
-        <div key={j.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[13.5px] transition-colors hover:bg-hover">
+        <div key={j.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[13.5px]">
           {j.status === "running" ? <Loader2 className="size-3.5 animate-spin text-[var(--band-below)]" /> : <span className={cn("size-2 rounded-full", j.status === "done" ? "bg-good" : j.status === "failed" ? "bg-bad" : j.status === "queued" ? "bg-ink-3" : "bg-surface-3")} />}
           <span className="font-medium">
             {j.videoId ? (

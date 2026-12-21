@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { AnimatePresence, motion } from "motion/react";
-import { Search, Table2, LayoutGrid, Columns3, SlidersHorizontal, ArrowUpDown, Group, X, ChevronRight, Check, Film } from "lucide-react";
+import { Search, Table2, LayoutGrid, Columns3, SlidersHorizontal, ArrowUpDown, Group, X, ChevronRight, Check, Film, Plus, Minus } from "lucide-react";
 import type { ClientVideoRow } from "@/server/data";
 import { HOOK_TYPES, THEMES, FORMATS, OFFER_TYPES, GROUPS, hookLabel, themeLabel, formatLabel, offerLabel } from "@/lib/taxonomy";
 import { BAND_LABEL, type Band } from "@/lib/scoring";
 import { fmtCompact, fmtScore, fmtPct, fmtDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { BandBadge, BAND_VAR } from "./badges";
-import { Segmented, Kbd, EmptyState, spring } from "./ui";
+import { Segmented, Kbd, EmptyState, softSpring } from "./ui";
 import { VideoCard, useOpenVideo } from "./video-card";
 
 type View = "table" | "gallery" | "board";
@@ -30,34 +30,38 @@ export type Filters = {
   onlyAnalyzed: boolean;
 };
 
+/** Densidade da galeria, da menor capa para a maior. */
+const ZOOM = ["grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 xl:grid-cols-9 gap-x-2.5 gap-y-3", "grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-7", "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10"];
+
 const EMPTY: Filters = { q: "", accounts: [], groups: [], bands: [], hooks: [], themes: [], formats: [], offers: [], period: "all", hideDemo: false, onlyAnalyzed: false };
 const BAND_ORDER: Band[] = ["breakout", "above", "normal", "below", "maturing"];
 const SORT_LABEL: Record<SortKey, string> = { score: "Score", ratio: "Razão vs mediana", views: "Views", engagement: "Engajamento", date: "Data" };
 const GROUP_LABEL: Record<GroupKey, string> = { none: "Sem agrupamento", account: "Conta", hookType: "Tipo de hook", theme: "Tema", format: "Formato", band: "Faixa de desempenho" };
 
 export function VideoDatabase({ rows, accounts, initial, now }: { rows: ClientVideoRow[]; accounts: { id: number; handle: string }[]; initial: Partial<Filters>; now: number }) {
-  const [view, setView] = useState<View>("table");
+  const [view, setView] = useState<View>("gallery");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "score", dir: -1 });
   const [groupBy, setGroupBy] = useState<GroupKey>("none");
+  const [zoom, setZoom] = useState(1);
   const [f, setF] = useState<Filters>({ ...EMPTY, ...initial });
   const searchRef = useRef<HTMLInputElement>(null);
 
   // preferências da visão ficam no navegador
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem("hitzz.videos.view") ?? "{}");
+      const s = JSON.parse(localStorage.getItem("hitzz.videos") ?? "{}");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- preferências da visão salvas no navegador (não existem no SSR)
       if (s.view) setView(s.view);
-      else if (window.innerWidth < 768) setView("gallery");
       if (s.sort) setSort(s.sort);
       if (s.groupBy) setGroupBy(s.groupBy);
+      if (typeof s.zoom === "number") setZoom(Math.min(ZOOM.length - 1, Math.max(0, s.zoom)));
     } catch {}
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem("hitzz.videos.view", JSON.stringify({ view, sort, groupBy }));
+      localStorage.setItem("hitzz.videos", JSON.stringify({ view, sort, groupBy, zoom }));
     } catch {}
-  }, [view, sort, groupBy]);
+  }, [view, sort, groupBy, zoom]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -152,62 +156,80 @@ export function VideoDatabase({ rows, accounts, initial, now }: { rows: ClientVi
 
   return (
     <div>
-      {/* Barra de ferramentas */}
-      <div className="glass sticky top-12 z-20 bleed-page px-page border-b border-hairline py-2.5">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-          <ViewTabs
+      <label className="relative mb-4 block md:hidden">
+        <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
+        <input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Buscar hook, legenda, conta…" aria-label="Buscar vídeos" className="h-11 w-full rounded-full bg-accent-soft pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]" />
+      </label>
+
+      {/* Controles que flutuam sobre a grade, logo abaixo da navegação */}
+      <div className="sticky top-[60px] z-20 md:top-[var(--nav-h)]">
+        <div className="floating flex w-fit max-w-full items-center gap-1 rounded-full p-1 max-md:mx-auto">
+          <Segmented
+            label="Visão"
+            className="!bg-transparent !p-0"
             value={view}
             onChange={setView}
             options={[
-              { value: "table", label: "Tabela", icon: <Table2 className="size-4" /> },
-              { value: "gallery", label: "Galeria", icon: <LayoutGrid className="size-4" /> },
-              { value: "board", label: "Board", icon: <Columns3 className="size-4" /> },
+              { value: "gallery", label: <span className="hidden sm:inline">Galeria</span>, icon: <LayoutGrid className="size-4" /> },
+              { value: "table", label: <span className="hidden sm:inline">Tabela</span>, icon: <Table2 className="size-4" /> },
+              { value: "board", label: <span className="hidden sm:inline">Quadro</span>, icon: <Columns3 className="size-4" /> },
             ]}
           />
-          <div className="relative order-last w-full sm:order-none sm:ml-auto sm:w-60 lg:w-72">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
+          <span className="mx-1 h-5 w-px shrink-0 bg-hairline-strong max-md:hidden" aria-hidden />
+          <label className="relative hidden md:block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
             <input
               ref={searchRef}
               value={f.q}
               onChange={(e) => setF({ ...f, q: e.target.value })}
               placeholder="Buscar hook, legenda, conta…"
               aria-label="Buscar vídeos"
-              className="h-8 w-full rounded-[6px] bg-accent-soft pl-8 pr-8 text-[13.5px] text-ink outline-none transition-[background-color,box-shadow] placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-[var(--focus)]"
+              className="h-8 w-52 rounded-full bg-accent-soft pl-8.5 pr-8 text-[13px] text-ink outline-none transition-[width,box-shadow] duration-500 ease-[var(--ease-out)] placeholder:text-ink-3 focus:w-72 focus:ring-2 focus:ring-[var(--focus)]"
             />
-            <span className="absolute right-2 top-1/2 hidden -translate-y-1/2 sm:block">
-              <Kbd>/</Kbd>
-            </span>
-          </div>
+            {!f.q && (
+              <span className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                <Kbd>/</Kbd>
+              </span>
+            )}
+          </label>
           <FilterPopover f={f} setF={setF} accounts={accounts} count={activeCount} />
-          <MenuPopover icon={<ArrowUpDown className="size-3.5" />} label={`Ordenar: ${SORT_LABEL[sort.key]}`}>
+          <MenuPopover icon={<ArrowUpDown className="size-3.5" />} label={SORT_LABEL[sort.key]} name={`Ordenar por ${SORT_LABEL[sort.key]}`}>
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
               <MenuItem key={k} active={sort.key === k} onClick={() => setSort({ key: k, dir: sort.key === k ? ((sort.dir * -1) as 1 | -1) : -1 })}>
-                {SORT_LABEL[k]} {sort.key === k && <span className="ml-auto text-ink-3">{sort.dir === -1 ? "↓ maior primeiro" : "↑ menor primeiro"}</span>}
+                {SORT_LABEL[k]} {sort.key === k && <span className="ml-auto text-[12px] text-ink-3">{sort.dir === -1 ? "maior primeiro" : "menor primeiro"}</span>}
               </MenuItem>
             ))}
           </MenuPopover>
-          <MenuPopover icon={<Group className="size-3.5" />} label={groupBy === "none" ? "Agrupar" : `Por ${GROUP_LABEL[groupBy].toLowerCase()}`}>
+          <MenuPopover icon={<Group className="size-3.5" />} label={groupBy === "none" ? "Agrupar" : GROUP_LABEL[groupBy]} name="Agrupar">
             {(Object.keys(GROUP_LABEL) as GroupKey[]).map((k) => (
               <MenuItem key={k} active={groupBy === k} onClick={() => setGroupBy(k)}>
                 {GROUP_LABEL[k]}
               </MenuItem>
             ))}
           </MenuPopover>
-          <span className="ml-auto text-[12.5px] text-ink-3 tabular sm:ml-1">
-            {filtered.length} de {rows.length}
-          </span>
+          {view === "gallery" && (
+            <>
+              <span className="mx-1 h-5 w-px shrink-0 bg-hairline-strong max-md:hidden" aria-hidden />
+              <button className={toolBtn} onClick={() => setZoom(zoom - 1)} disabled={zoom === 0} aria-label="Capas menores">
+                <Minus className="size-4" />
+              </button>
+              <button className={toolBtn} onClick={() => setZoom(zoom + 1)} disabled={zoom === ZOOM.length - 1} aria-label="Capas maiores">
+                <Plus className="size-4" />
+              </button>
+            </>
+          )}
         </div>
         <AnimatePresence initial={false}>
           {chips.length > 0 && (
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-              <div className="flex flex-wrap items-center gap-1.5 pt-2">
+              <div className="flex flex-wrap items-center gap-1.5 pt-2.5 max-md:justify-center">
                 {chips.map((c) => (
-                  <button key={c.label} onClick={c.clear} className="group inline-flex h-7 items-center gap-1 rounded-full bg-surface pl-3 pr-2 text-[12.5px] font-medium text-ink ring-1 ring-hairline-strong transition-[background-color,transform] hover:bg-hover active:scale-95" aria-label={`Remover filtro ${c.label}`}>
+                  <button key={c.label} onClick={c.clear} className="group inline-flex h-7 items-center gap-1 floating rounded-full pl-3 pr-2 text-[12.5px] font-medium text-ink transition-transform active:scale-95" aria-label={`Remover filtro ${c.label}`}>
                     {c.label}
                     <X className="size-3 text-ink-3 transition-transform group-hover:rotate-90 group-hover:text-ink" />
                   </button>
                 ))}
-                <button onClick={() => setF({ ...EMPTY, q: f.q })} className="ml-1 text-[12.5px] text-ink-3 transition-colors hover:text-ink">
+                <button onClick={() => setF({ ...EMPTY, q: f.q })} className="floating h-7 rounded-full px-3 text-[12.5px] text-ink-2 transition-colors hover:text-ink">
                   Limpar filtros
                 </button>
               </div>
@@ -216,7 +238,10 @@ export function VideoDatabase({ rows, accounts, initial, now }: { rows: ClientVi
         </AnimatePresence>
       </div>
 
-      <div className="pt-6">
+      <p className="pb-4 pt-6 text-[13px] text-ink-3 tabular" aria-live="polite">
+        {filtered.length === rows.length ? `${rows.length} Reels` : `${filtered.length} de ${rows.length} Reels`}
+      </p>
+      <div>
         {filtered.length === 0 ? (
           <EmptyState icon={<Film className="size-5" />} title="Nenhum vídeo com esses filtros">
             Tente remover algum filtro ou buscar outro termo.
@@ -227,7 +252,7 @@ export function VideoDatabase({ rows, accounts, initial, now }: { rows: ClientVi
           <div className="space-y-10">
             {groups.map((g) => (
               <GroupSection key={g.key} label={g.label} count={g.items.length} grouped={groupBy !== "none"}>
-                {view === "table" ? <Table rows={g.items} ids={ids} now={now} /> : <Gallery rows={g.items} ids={ids} />}
+                {view === "table" ? <Table rows={g.items} ids={ids} now={now} /> : <Gallery rows={g.items} ids={ids} zoom={zoom} />}
               </GroupSection>
             ))}
           </div>
@@ -237,36 +262,15 @@ export function VideoDatabase({ rows, accounts, initial, now }: { rows: ClientVi
   );
 }
 
-function ViewTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; icon: ReactNode }[] }) {
-  return (
-    <div role="tablist" aria-label="Visão" className="flex items-center gap-0.5">
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button
-            key={o.value}
-            role="tab"
-            aria-selected={on}
-            onClick={() => onChange(o.value)}
-            className={cn("relative inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[14px] transition-colors hover:bg-hover", on ? "font-medium text-ink max-sm:bg-active" : "text-ink-3 hover:text-ink-2")}
-          >
-            {o.icon}
-            <span className="hidden sm:inline">{o.label}</span>
-            {on && <motion.span layoutId="view-tab" transition={spring} className="absolute inset-x-1.5 -bottom-[11px] hidden h-[2px] rounded-full bg-ink sm:block" />}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+const toolBtn = "grid size-8 shrink-0 place-items-center rounded-full text-ink-2 transition-[background-color,color,transform,opacity] duration-300 hover:bg-hover hover:text-ink active:scale-90 disabled:pointer-events-none disabled:opacity-30";
 
 function GroupSection({ label, count, grouped, children }: { label: string; count: number; grouped: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(true);
   if (!grouped) return <>{children}</>;
   return (
     <section>
-      <button onClick={() => setOpen(!open)} className="mb-3 flex items-center gap-1.5 rounded-[5px] px-1.5 py-1 text-[14px] font-semibold text-ink transition-colors hover:bg-hover" aria-expanded={open}>
-        <ChevronRight className={cn("size-3.5 text-ink-3 transition-transform duration-200", open && "rotate-90")} />
+      <button onClick={() => setOpen(!open)} className="-ml-2 mb-4 flex items-center gap-2 rounded-full px-2 py-1 font-display text-[22px] font-semibold tracking-[-0.015em] text-ink transition-colors hover:bg-hover" aria-expanded={open}>
+        <ChevronRight className={cn("size-4 text-ink-3 transition-transform duration-300 ease-[var(--ease-out)]", open && "rotate-90")} />
         {label}
         <span className="font-normal text-ink-3 tabular">{count}</span>
       </button>
@@ -303,7 +307,7 @@ function Table({ rows, ids, now }: { rows: ClientVideoRow[]; ids: string[]; now:
   const [limit, setLimit] = useState(80);
   const th = "px-2.5 py-2.5 text-left text-[12.5px] font-normal text-ink-3";
   return (
-    <div className="scrollbar-thin overflow-x-auto border-t border-hairline">
+    <div className="scrollbar-thin overflow-x-auto rounded-[var(--radius-card)] bg-surface px-2 shadow-sm">
       <table className="w-full min-w-[980px] border-collapse text-[13px]">
         <thead>
           <tr className="border-b border-hairline">
@@ -339,10 +343,10 @@ function Table({ rows, ids, now }: { rows: ClientVideoRow[]; ids: string[]; now:
                 if (e.key === "ArrowDown") (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
                 if (e.key === "ArrowUp") (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
               }}
-              className="group cursor-pointer border-b border-hairline transition-colors hover:bg-hover focus:bg-active focus:outline-none"
+              className="group cursor-pointer border-b border-hairline transition-colors last:border-0 hover:bg-hover focus:bg-active focus:outline-none"
             >
               <td className="py-2 pl-2">
-                <div className="h-11 w-[25px] overflow-hidden rounded-[4px] bg-surface-2 ring-1 ring-hairline">
+                <div className="h-12 w-[28px] overflow-hidden rounded-[7px] bg-surface-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {r.thumb && <img src={r.thumb} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-110" />}
                 </div>
@@ -389,18 +393,23 @@ function Table({ rows, ids, now }: { rows: ClientVideoRow[]; ids: string[]; now:
   );
 }
 
-function Gallery({ rows, ids }: { rows: ClientVideoRow[]; ids: string[] }) {
+function Gallery({ rows, ids, zoom }: { rows: ClientVideoRow[]; ids: string[]; zoom: number }) {
   const [limit, setLimit] = useState(60);
   return (
     <>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-7">
-        {rows.slice(0, limit).map((r) => (
-          <VideoCard key={r.id} row={r} list={ids} />
-        ))}
+      {/* ao filtrar, ordenar ou mudar o tamanho, cada capa desliza para o novo lugar */}
+      <div className={cn("grid", ZOOM[zoom])}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {rows.slice(0, limit).map((r) => (
+            <motion.div key={r.id} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }} transition={softSpring}>
+              <VideoCard row={r} list={ids} bare={zoom === 0} />
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
       {rows.length > limit && (
-        <button onClick={() => setLimit(limit + 60)} className="mt-8 w-full rounded-[8px] py-3 text-[13px] font-medium text-ink-2 ring-1 ring-hairline transition-colors hover:bg-hover hover:text-ink">
-          Mostrar mais
+        <button onClick={() => setLimit(limit + 60)} className="mx-auto mt-12 block h-10 rounded-full bg-accent-soft px-5 text-[13.5px] font-medium text-ink transition-[background-color,transform] duration-300 hover:bg-active active:scale-95">
+          Mostrar mais {Math.min(60, rows.length - limit)}
         </button>
       )}
     </>
@@ -422,7 +431,7 @@ function Board({ rows, groupBy, ids }: { rows: ClientVideoRow[]; groupBy: Exclud
   return (
     <div className="scrollbar-thin bleed-page px-page flex gap-3 overflow-x-auto pb-4">
       {cols.map(([k, items]) => (
-        <div key={k} className="w-[260px] shrink-0 rounded-[14px] bg-surface-2/70 p-2">
+        <div key={k} className="w-[280px] shrink-0 rounded-[28px] bg-surface-2 p-3">
           <div className="mb-2 flex items-center gap-2 px-1.5 pt-1 text-[13px] font-medium text-ink">
             {groupBy === "band" && <span className="size-2 rounded-full" style={{ background: BAND_VAR[k as Band] ?? "var(--band-normal)" }} />}
             <span className="truncate">{label(k)}</span>
@@ -439,15 +448,15 @@ function Board({ rows, groupBy, ids }: { rows: ClientVideoRow[]; groupBy: Exclud
   );
 }
 
-function MenuPopover({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function MenuPopover({ icon, label, name, children }: { icon: ReactNode; label: string; name: string; children: ReactNode }) {
   return (
     <Popover.Root>
-      <Popover.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[13.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink">
+      <Popover.Trigger aria-label={name} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink">
         {icon}
         <span className="hidden lg:inline">{label}</span>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="menu-surface z-50 w-60 rounded-[14px] p-1">
+        <Popover.Content align="start" sideOffset={12} collisionPadding={12} className="menu-surface z-50 w-60 rounded-[20px] p-1">
           {children}
         </Popover.Content>
       </Popover.Portal>
@@ -457,7 +466,7 @@ function MenuPopover({ icon, label, children }: { icon: ReactNode; label: string
 
 function MenuItem({ active, onClick, children }: { active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button onClick={onClick} className={cn("flex h-8 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[14px] transition-colors hover:bg-hover", active ? "text-ink" : "text-ink-2")}>
+    <button onClick={onClick} className={cn("flex h-8 w-full items-center gap-2 rounded-[11px] px-2 text-left text-[14px] transition-colors hover:bg-hover", active ? "text-ink" : "text-ink-2")}>
       <Check className={cn("size-3.5 text-ink transition-all", active ? "scale-100 opacity-100" : "scale-50 opacity-0")} />
       {children}
     </button>
@@ -489,12 +498,12 @@ function FilterPopover({ f, setF, accounts, count }: { f: Filters; setF: (f: Fil
   const sec = "text-[12px] font-medium text-ink-3";
   return (
     <Popover.Root>
-      <Popover.Trigger className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[13.5px] transition-colors data-[state=open]:bg-hover", count ? "bg-accent-soft font-medium text-ink" : "text-ink-2 hover:bg-hover hover:text-ink")}>
+      <Popover.Trigger aria-label="Filtros" className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] transition-colors data-[state=open]:bg-hover", count ? "bg-accent-soft font-medium text-ink" : "text-ink-2 hover:bg-hover hover:text-ink")}>
         <SlidersHorizontal className="size-3.5" />
-        <span className={cn(!count && "hidden lg:inline")}>Filtros{count ? ` · ${count}` : ""}</span>
+        <span className={cn(!count && "hidden lg:inline")}>{count ? `${count} ${count === 1 ? "filtro" : "filtros"}` : "Filtros"}</span>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="menu-surface scrollbar-thin z-50 max-h-[70vh] w-[min(440px,calc(100vw-24px))] space-y-4 overflow-y-auto rounded-[14px] p-4">
+        <Popover.Content align="start" sideOffset={12} collisionPadding={12} className="menu-surface scrollbar-thin z-50 max-h-[70vh] w-[min(440px,calc(100vw-24px))] space-y-4 overflow-y-auto rounded-[20px] p-4">
           <div className="space-y-1.5">
             <div className={sec}>Período</div>
             <Segmented
@@ -552,5 +561,3 @@ function FilterPopover({ f, setF, accounts, count }: { f: Filters; setF: (f: Fil
     </Popover.Root>
   );
 }
-
-export { spring };

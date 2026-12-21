@@ -8,9 +8,10 @@ import type { AccountStat } from "@/server/accounts";
 import { GROUPS } from "@/lib/taxonomy";
 import { fmtAgo, fmtCompact } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { Avatar } from "./account-compare";
 import { Button, Pill, Card, Tip } from "./ui";
 
-export function AddAccountForm({ compact }: { compact?: boolean }) {
+export function AddAccountForm() {
   const [handle, setHandle] = useState("");
   const [group, setGroup] = useState<keyof typeof GROUPS>("competitor");
   const [loading, setLoading] = useState(false);
@@ -33,26 +34,26 @@ export function AddAccountForm({ compact }: { compact?: boolean }) {
     router.refresh();
   };
   return (
-    <form onSubmit={submit} className={cn("flex flex-wrap items-center gap-2", compact && "")}>
+    <form onSubmit={submit} className={"flex flex-wrap items-center gap-2"}>
       <div className="relative min-w-52 flex-1">
-        <AtSign className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
+        <AtSign className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
         <input
           ref={input}
           value={handle}
           onChange={(e) => setHandle(e.target.value)}
           placeholder="handle ou link do perfil"
           aria-label="Handle do Instagram"
-          className="h-8 w-full rounded-[6px] bg-surface pl-8 pr-3 text-[14px] ring-1 ring-hairline-strong outline-none transition-shadow placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]"
+          className="h-10 w-full rounded-full bg-surface pl-9 pr-4 text-[14px] shadow-sm outline-none transition-shadow placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]"
         />
       </div>
-      <select value={group} onChange={(e) => setGroup(e.target.value as keyof typeof GROUPS)} aria-label="Grupo" className="h-8 rounded-[6px] bg-surface px-2.5 text-[14px] ring-1 ring-hairline-strong transition-colors hover:bg-hover">
+      <select value={group} onChange={(e) => setGroup(e.target.value as keyof typeof GROUPS)} aria-label="Grupo" className="h-10 rounded-full bg-surface px-4 text-[14px] shadow-sm">
         {Object.entries(GROUPS).map(([k, v]) => (
           <option key={k} value={k}>
             {v}
           </option>
         ))}
       </select>
-      <Button type="submit" variant="primary" loading={loading} icon={<UserPlus className="size-3.5" />}>
+      <Button type="submit" variant="primary" className="h-10" loading={loading} icon={<UserPlus className="size-3.5" />}>
         Adicionar
       </Button>
     </form>
@@ -75,11 +76,8 @@ export function AccountTable({ accounts }: { accounts: AccountStat[] }) {
   return (
     <Card className="divide-y divide-hairline">
       {accounts.map((a) => (
-        <div key={a.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5 transition-[background-color,opacity] hover:bg-hover", !a.active && "opacity-55")}>
-          <div className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-[13px] font-semibold text-ink-2 ring-1 ring-hairline">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {a.avatar ? <img src={a.avatar} alt="" className="size-full object-cover" /> : a.handle[0]?.toUpperCase()}
-          </div>
+        <div key={a.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5 transition-opacity", !a.active && "opacity-55")}>
+          <Avatar src={a.avatar} handle={a.handle} className="size-10 text-[15px]" />
           <div className="min-w-40 flex-1">
             <div className="flex items-center gap-1.5">
               <a href={`https://www.instagram.com/${a.handle}/`} target="_blank" rel="noreferrer" className="text-[13.5px] font-semibold text-ink link-underline">
@@ -104,7 +102,7 @@ export function AccountTable({ accounts }: { accounts: AccountStat[] }) {
             value={a.group}
             onChange={(e) => call(`g${a.id}`, `/api/accounts/${a.id}`, "PATCH", { group: e.target.value }, "Grupo atualizado")}
             aria-label={`Grupo de @${a.handle}`}
-            className="h-7.5 rounded-[6px] bg-accent-soft px-2 text-[13px] text-ink transition-colors hover:bg-active"
+            className="h-8 rounded-full bg-accent-soft px-3 text-[13px] text-ink transition-colors hover:bg-active"
           >
             {Object.entries(GROUPS).map(([k, v]) => (
               <option key={k} value={k}>

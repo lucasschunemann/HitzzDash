@@ -16,7 +16,7 @@
   --surface-3: #e7dfd5;
   --hover: rgba(20, 16, 14, 0.055);
   --active: rgba(20, 16, 14, 0.09);
-  --glass: rgba(247, 243, 238, 0.86);
+  --glass: rgba(255, 253, 250, 0.72);
   --glass-strong: #fffdfa;
   --menu: #fffdfa;
   --overlay: rgba(20, 16, 14, 0.22);
@@ -63,10 +63,11 @@
   --bad: #c0443a;
 
   --shadow-sm: 0 1px 2px rgba(20, 16, 14, 0.05);
-  --shadow-md: 0 0 0 1px rgba(20, 16, 14, 0.03), 0 3px 6px rgba(20, 16, 14, 0.05), 0 10px 26px rgba(60, 36, 18, 0.09);
-  --shadow-lg: 0 0 0 1px rgba(20, 16, 14, 0.05), 0 3px 6px rgba(20, 16, 14, 0.07), 0 12px 30px rgba(60, 36, 18, 0.16);
+  --shadow-md: 0 1px 2px rgba(60, 36, 18, 0.05), 0 8px 28px rgba(60, 36, 18, 0.1);
+  --shadow-lg: 0 0 0 0.5px rgba(20, 16, 14, 0.1), 0 4px 12px rgba(60, 36, 18, 0.08), 0 24px 64px rgba(60, 36, 18, 0.2);
 
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --nav-h: 76px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -79,7 +80,7 @@
     --surface-3: #322a25;
     --hover: rgba(255, 240, 225, 0.055);
     --active: rgba(255, 240, 225, 0.09);
-    --glass: rgba(20, 16, 14, 0.86);
+    --glass: rgba(44, 36, 31, 0.66);
     --glass-strong: #241e1a;
     --menu: #241e1a;
     --overlay: rgba(0, 0, 0, 0.55);
@@ -138,7 +139,7 @@
   --surface-3: #322a25;
   --hover: rgba(255, 240, 225, 0.055);
   --active: rgba(255, 240, 225, 0.09);
-  --glass: rgba(20, 16, 14, 0.86);
+  --glass: rgba(44, 36, 31, 0.66);
   --glass-strong: #241e1a;
   --menu: #241e1a;
   --overlay: rgba(0, 0, 0, 0.55);
@@ -217,7 +218,7 @@
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
-  --radius-card: 14px;
+  --radius-card: 24px;
 }
 
 /* Margens laterais de página: generosas como no Notion, menores no celular */
@@ -273,17 +274,41 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Material dos controles que flutuam sobre o conteúdo (navegação, barras de ferramentas) */
 .glass {
   background: var(--glass);
-  -webkit-backdrop-filter: saturate(160%) blur(16px);
-  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+}
+
+.floating {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  box-shadow:
+    inset 0 0 0 0.5px var(--hairline-strong),
+    0 1px 2px rgba(20, 16, 14, 0.04),
+    0 10px 30px rgba(40, 24, 12, 0.1);
+}
+
+/* O conteúdo se dissolve ao passar por baixo da navegação */
+.scroll-edge {
+  background: linear-gradient(to bottom, var(--bg) 30%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .floating {
+    background: var(--menu);
+    backdrop-filter: none;
+  }
 }
 
 .glass-strong {
   background: var(--glass-strong);
 }
 
-/* Menus, popovers e diálogos: superfície sólida com a sombra em camadas do Notion */
+/* Menus, popovers e diálogos: superfície sólida com a sombra em camadas */
 .menu-surface {
   background: var(--menu);
   box-shadow: var(--shadow-lg);
@@ -293,7 +318,7 @@ body {
 .menu-surface[data-state="open"],
 .menu-surface[data-state="delayed-open"],
 .menu-surface[data-state="instant-open"] {
-  animation: pop-in 160ms var(--ease-out);
+  animation: pop-in 320ms var(--ease-out);
 }
 
 .menu-surface[data-state="closed"] {
@@ -309,7 +334,7 @@ body {
 }
 
 .dialog-in[data-state="open"] {
-  animation: dialog-in 200ms var(--ease-out);
+  animation: dialog-in 340ms var(--ease-out);
 }
 
 .overlay-in[data-state="open"] {
@@ -319,7 +344,7 @@ body {
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(-2px);
+    transform: scale(0.9);
   }
   to {
     opacity: 1;
@@ -337,7 +362,7 @@ body {
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px) scale(0.98);
+    transform: translate(-50%, -12px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -355,7 +380,7 @@ body {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -364,11 +389,11 @@ body {
 }
 
 .page-in {
-  animation: rise-in 420ms var(--ease-out) both;
+  animation: rise-in 560ms var(--ease-out) both;
 }
 
 .stagger > * {
-  animation: rise-in 480ms var(--ease-out) both;
+  animation: rise-in 640ms var(--ease-out) both;
 }
 .stagger > *:nth-child(2) { animation-delay: 40ms; }
 .stagger > *:nth-child(3) { animation-delay: 80ms; }
@@ -400,22 +425,57 @@ body {
   transform: translateX(3px);
 }
 
-/* Bloco interativo (cartões clicáveis) */
-.block-hover {
-  transition:
-    background-color 160ms ease,
-    box-shadow 220ms var(--ease-out),
-    transform 220ms var(--ease-out);
+/* Carrossel com encaixe: os cartões das pontas recuam enquanto saem de cena */
+.shelf {
+  scroll-snap-type: x proximity;
 }
-.block-hover:hover {
-  background-color: color-mix(in srgb, var(--surface) 70%, var(--surface-2));
-  box-shadow: var(--shadow-md);
+/* Vai de borda a borda da tela e começa alinhado ao título da página (coluna de 1320px) */
+.shelf-bleed {
+  --gutter: max(20px, calc(50vw - 640px));
+  margin-inline: calc(50% - 50vw);
+  padding-inline: var(--gutter);
+  scroll-padding-inline: var(--gutter);
+}
+@media (width >= 48rem) {
+  .shelf-bleed {
+    --gutter: max(40px, calc(50vw - 620px));
+  }
+}
+@media (width >= 80rem) {
+  .shelf-bleed {
+    --gutter: max(72px, calc(50vw - 588px));
+  }
+}
+.shelf > * {
+  scroll-snap-align: start;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .shelf > * {
+      animation: shelf-edge linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+@keyframes shelf-edge {
+  0% {
+    opacity: 0.2;
+    transform: translateX(-24px) scale(0.86);
+  }
+  14%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateX(24px) scale(0.86);
+  }
 }
 
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 
 ::selection {
@@ -437,6 +497,29 @@ input[type="radio"] {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Wrapped: parede de capas e superfície do líquido */
+.wall-col {
+  animation: wall 46s linear infinite;
+}
+.wall-col-rev {
+  animation-direction: reverse;
+}
+@keyframes wall {
+  to {
+    transform: translateY(-50%);
+  }
+}
+.wave {
+  background: #ffb3c7;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M0 10C25-3 75-3 100 10S175 23 200 10V21H0Z'/%3E%3C/svg%3E") 0 1px / 80cqw 100% repeat-x;
+  animation: wave 4.5s linear infinite;
+}
+@keyframes wave {
+  to {
+    mask-position: 80cqw 1px;
+  }
 }
 
 @keyframes shimmer {
@@ -464,5 +547,33 @@ input[type="radio"] {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Seções que abrem e fecham com altura animada */
+.collapse-content[data-state="open"] {
+  animation: collapse-open 420ms var(--ease-out);
+}
+.collapse-content[data-state="closed"] {
+  animation: collapse-close 260ms var(--ease-out);
+}
+@keyframes collapse-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+@keyframes collapse-close {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
   }
 }

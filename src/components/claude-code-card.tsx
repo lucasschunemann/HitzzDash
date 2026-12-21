@@ -20,7 +20,7 @@ function Phrase({ text }: { text: string }) {
           toast.error("Não foi possível copiar");
         }
       }}
-      className="group inline-flex items-center gap-2 rounded-[6px] bg-surface px-2.5 py-1.5 text-left text-[13px] font-medium text-ink ring-1 ring-hairline-strong transition-[background-color,transform] hover:bg-hover active:scale-[0.97]"
+      className="group inline-flex items-center gap-2 rounded-[11px] bg-surface px-2.5 py-1.5 text-left text-[13px] font-medium text-ink ring-1 ring-hairline-strong transition-[background-color,transform] hover:bg-hover active:scale-[0.97]"
       title="Copiar"
     >
       “{text}”
@@ -33,9 +33,9 @@ function Phrase({ text }: { text: string }) {
 export function ClaudeCodeCard({ videos, scripts, lastDigest }: { videos: number; scripts: number; lastDigest: { createdAt: number; generator: string } | null }) {
   const idle = videos === 0 && scripts === 0;
   return (
-    <div className="rounded-[14px] bg-surface-2 p-5 md:px-6">
+    <div className="rounded-[20px] bg-surface-2 p-5 md:px-6">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-surface text-ink ring-1 ring-hairline">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[16px] bg-surface text-ink ring-1 ring-hairline">
           <Terminal className="size-4.5" />
         </span>
         <div className="min-w-0 flex-1">

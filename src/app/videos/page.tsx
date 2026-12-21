@@ -27,7 +27,7 @@ export default async function VideosPage({ searchParams }: PageProps<"/videos">)
   return (
     <div className="px-page pb-16">
       <div className="bleed-page">
-        <PageHeader title="Vídeos" subtitle={`${rows.length} Reels coletados · ${analyzed} analisados. Clique para abrir o detalhe; ↑/↓ navega no painel.`} />
+        <PageHeader title="Vídeos" subtitle={<>{analyzed} dos {rows.length} Reels coletados já foram analisados.<span className="hidden md:inline"> Com um vídeo aberto, as setas ↑ e ↓ passam para o próximo.</span></>} />
       </div>
       <VideoDatabase rows={rows.map(toClientRow)} accounts={accounts} initial={initial} now={requestNow()} />
     </div>

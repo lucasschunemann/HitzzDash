@@ -3,18 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useScroll, useTransform } from "motion/react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import * as Popover from "@radix-ui/react-popover";
 import { toast, Toaster } from "sonner";
-import { Inbox, Search, AlertTriangle, RefreshCw, CircleCheck, CircleAlert, ChevronsLeft, ChevronsRight, ChevronRight, LogOut, Bell, KeyRound } from "lucide-react";
+import { Search, AlertTriangle, RefreshCw, CircleCheck, CircleAlert, LogOut, Bell, KeyRound, CircleUserRound, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Kbd, Spinner, Tip, spring } from "./ui";
+import { Spinner, Tip, spring } from "./ui";
 import { CommandMenu } from "./command-menu";
 import { NAV, navFor } from "./nav";
 import { PeekProvider } from "./peek";
-import { ThemeProvider, ThemeSegment, ThemeToggle } from "./theme";
-import { Onca, Wordmark } from "./brand";
+import { ThemeProvider, ThemeSegment } from "./theme";
+import { HeartSpot, Onca, Wordmark } from "./brand";
 import { fmtAgo } from "@/lib/format";
 import { WEEKLY_UPDATE_LABEL, fmtNextWeeklyUpdate } from "@/lib/schedule";
 
@@ -54,55 +54,17 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-/** Largura ≥ 1024px: barra lateral completa. Entre 768 e 1023 (tablet) vira um trilho de ícones. */
-function useIsWide() {
-  const [wide, setWide] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return wide;
-}
-
 export function Shell({ children, status }: { children: ReactNode; status: ShellStatus }) {
   const pathname = usePathname();
   const router = useRouter();
-  const wide = useIsWide();
-  const [collapsedPref, setCollapsedPref] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const [queue, setQueue] = useState<QueueStatus | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastNotif = useRef<number | null>(null);
   const lastVersion = useRef<number | null>(null);
-  const collapsed = collapsedPref || !wide;
-  // tela de login: sem barra lateral, sem consultas de status (ainda não há sessão)
-  const bare = pathname === "/login";
-  // sem animação na primeira pintura (evita a barra "encolhendo" ao abrir no tablet)
-  const [animate, setAnimate] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setAnimate(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
-  useEffect(() => {
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- preferência salva no navegador (não existe no SSR)
-      setCollapsedPref(localStorage.getItem("hitzz.sidebar") === "1");
-    } catch {}
-  }, []);
-  const toggleSidebar = useCallback(() => {
-    setCollapsedPref((c) => {
-      try {
-        localStorage.setItem("hitzz.sidebar", c ? "0" : "1");
-      } catch {}
-      return !c;
-    });
-  }, []);
-
+  // login e retrospectiva ocupam a tela inteira: sem navegação nem consultas de status
+  const bare = pathname === "/login" || pathname === "/wrapped";
   const refreshStatus = useCallback(async () => {
     try {
       const r = await fetch("/api/status", { cache: "no-store" });
@@ -163,230 +125,178 @@ export function Shell({ children, status }: { children: ReactNode; status: Shell
         e.preventDefault();
         setCmdOpen((o) => !o);
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
-        e.preventDefault();
-        toggleSidebar();
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleSidebar]);
+  }, []);
 
   if (bare)
     return (
-      <ThemeProvider>
-        <main className="page-in">{children}</main>
-      </ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <ThemeProvider>
+          <main>{children}</main>
+        </ThemeProvider>
+      </MotionConfig>
     );
 
-  const current = navFor(pathname);
-  const detail = pathname.startsWith("/videos/") ? "Detalhe" : null;
-
   return (
+    <MotionConfig reducedMotion="user">
     <ThemeProvider>
       <TooltipPrimitive.Provider delayDuration={300}>
         <LiveCtx.Provider value={{ version, status: queue, refreshStatus }}>
           <OwnerCtx.Provider value={status.owner}>
           <PeekProvider>
-            <div className="flex min-h-dvh">
-              {/* Barra lateral (tablet: trilho de ícones; desktop: completa) */}
-              <motion.aside
-                initial={false}
-                animate={{ width: collapsed ? 60 : 248 }}
-                transition={animate ? spring : { duration: 0 }}
-                className="group/side md:max-lg:!w-[60px] sticky top-0 z-30 hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-hairline bg-sidebar md:flex"
-                aria-label="Navegação principal"
-              >
-                <div className={cn("flex h-[72px] shrink-0 items-center gap-1 px-2", collapsed && "justify-center")}>
-                  <Link href="/" className={cn("group/logo flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-1.5 py-1.5 transition-colors hover:bg-hover", collapsed && "flex-none")} aria-label="UseHitzz, início">
-                    <Logo />
-                    {!collapsed && (
-                      <span className="flex min-w-0 flex-col leading-none">
-                        <Wordmark className="h-[26px] text-ink" />
-                        <span className="mt-1.5 truncate text-[11px] font-medium text-ink-3">Inteligência de Reels</span>
-                      </span>
-                    )}
-                  </Link>
-                  {!collapsed && (
-                    <Tip content={<span>Recolher barra lateral <span className="opacity-60">⌘\</span></span>} side="bottom">
-                      <button onClick={toggleSidebar} className="grid size-7 shrink-0 place-items-center rounded-[6px] text-ink-3 opacity-0 transition-all hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/side:opacity-100" aria-label="Recolher barra lateral (⌘\)">
-                        <ChevronsLeft className="size-4" />
-                      </button>
-                    </Tip>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-px px-2">
-                  <SideButton collapsed={collapsed} icon={<Search className="size-[18px]" />} label="Buscar" onClick={() => setCmdOpen(true)} hint={<Kbd>⌘K</Kbd>} />
-                  <NotificationsButton status={queue} onRead={refreshStatus} variant={collapsed ? "rail" : "side"} />
-                </div>
-
-                <div className={cn("mb-1 mt-5 px-4 text-[11.5px] font-medium text-ink-3 transition-opacity", collapsed && "opacity-0")}>{!collapsed && "Espaço de trabalho"}</div>
-                <nav className="flex flex-col gap-px px-2">
-                  {NAV.filter((n) => n.href !== "/settings").map((n) => (
-                    <SideLink key={n.href} href={n.href} label={n.label} Icon={n.icon} active={isActive(pathname, n.href)} collapsed={collapsed} />
-                  ))}
-                </nav>
-
-                <div className="mt-auto flex flex-col gap-2 p-2">
-                  {!collapsed && <QueueWidget status={queue} />}
-                  <div className="flex flex-col gap-px">
-                    {NAV.filter((n) => n.href === "/settings").map((n) => (
-                      <SideLink key={n.href} href={n.href} label={n.label} Icon={n.icon} active={isActive(pathname, n.href)} collapsed={collapsed} />
-                    ))}
-                    {status.auth && !status.owner && (
-                      <Tip content={collapsed ? "Entrar como administrador" : null} side="right">
-                        <a href="/api/logout?modo=admin" className={cn("flex h-[34px] items-center gap-2.5 rounded-full px-2.5 text-[14px] text-ink-2 transition-colors hover:bg-hover hover:text-ink", collapsed && "justify-center px-0")}>
-                          <KeyRound className="size-[18px] shrink-0 text-ink-3" />
-                          {!collapsed && "Entrar como administrador"}
-                        </a>
-                      </Tip>
-                    )}
-                    {status.auth && (
-                      <Tip content={collapsed ? "Sair" : null} side="right">
-                        <a href="/api/logout" className={cn("flex h-[34px] items-center gap-2.5 rounded-full px-2.5 text-[14px] text-ink-2 transition-colors hover:bg-hover hover:text-ink", collapsed && "justify-center px-0")}>
-                          <LogOut className="size-[18px] shrink-0 text-ink-3" />
-                          {!collapsed && (
-                            <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                              Sair
-                              <span className="truncate rounded-[4px] bg-accent-soft px-1.5 py-px text-[11px] font-medium text-ink-3">{status.owner ? "Administrador" : "Equipe"}</span>
-                            </span>
-                          )}
-                        </a>
-                      </Tip>
-                    )}
-                  </div>
-                  {collapsed ? (
-                    <div className="flex flex-col items-center gap-1">
-                      <ThemeToggle />
-                      {wide && (
-                        <Tip content={<span>Expandir barra lateral <span className="opacity-60">⌘\</span></span>} side="right">
-                          <button onClick={toggleSidebar} className="grid size-8 place-items-center rounded-[6px] text-ink-3 hover:bg-hover hover:text-ink" aria-label="Expandir barra lateral (⌘\)">
-                            <ChevronsRight className="size-4" />
-                          </button>
-                        </Tip>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="px-1 pb-1">
-                      <ThemeSegment />
-                    </div>
-                  )}
-                </div>
-              </motion.aside>
-
-              <div className="flex min-w-0 flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
-                {/* Barra superior: breadcrumb no tablet/desktop, marca no celular */}
-                <header className="glass sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 px-3 md:px-4">
-                  <Link href="/" className="flex items-center gap-2 rounded-[8px] px-1 py-1 md:hidden" aria-label="UseHitzz, início">
-                    <Logo />
-                    <Wordmark className="h-[22px] text-ink" />
-                  </Link>
-                  <nav aria-label="Você está em" className="hidden min-w-0 items-center gap-0.5 text-[14px] md:flex">
-                    <Link href="/" className="rounded-[5px] px-1.5 py-0.5 text-ink-2 transition-colors hover:bg-hover hover:text-ink">
-                      UseHitzz
-                    </Link>
-                    {current && (
-                      <>
-                        <ChevronRight className="size-3.5 shrink-0 text-ink-3" />
-                        <Link href={current.href} className={cn("flex min-w-0 items-center gap-1.5 rounded-[5px] px-1.5 py-0.5 transition-colors hover:bg-hover", detail ? "text-ink-2 hover:text-ink" : "text-ink")}>
-                          <current.icon className="size-3.5 shrink-0" />
-                          <span className="truncate">{current.label}</span>
-                        </Link>
-                      </>
-                    )}
-                    {detail && (
-                      <>
-                        <ChevronRight className="size-3.5 shrink-0 text-ink-3" />
-                        <span className="truncate px-1.5 text-ink">{detail}</span>
-                      </>
-                    )}
-                  </nav>
-                  <div className="ml-auto flex items-center gap-0.5">
-                    <LiveStatus status={queue} />
-                    <button onClick={() => setCmdOpen(true)} className="grid size-8 place-items-center rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink md:hidden" aria-label="Buscar">
-                      <Search className="size-[18px]" />
-                    </button>
-                    <div className="md:hidden">
-                      <NotificationsButton status={queue} onRead={refreshStatus} variant="icon" />
-                    </div>
-                    <ThemeToggle className={cn(collapsed && "md:hidden")} />
-                  </div>
-                </header>
-                {status.owner && status.missing.length > 0 && <EnvBanner status={status} />}
-                <main key={pathname} className="page-in min-w-0 flex-1">
-                  {children}
-                </main>
-              </div>
-
-              {/* Tab bar (celular) */}
-              <nav className="glass fixed inset-x-0 bottom-0 z-40 flex border-t border-hairline px-1 pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navegação">
-                {NAV.map((n) => {
-                  const active = isActive(pathname, n.href);
-                  const Icon = n.icon;
-                  return (
-                    <Link key={n.href} href={n.href} className={cn("relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2 text-[10.5px] font-medium transition-colors active:scale-95", active ? "text-ink" : "text-ink-3")} aria-current={active ? "page" : undefined}>
-                      <span className="relative grid h-7 w-11 place-items-center">
-                        {active && <motion.span layoutId="tab-active" transition={spring} className="absolute inset-0 rounded-full bg-accent-soft" />}
-                        <Icon className={cn("relative size-[19px]", active && "text-brand")} strokeWidth={active ? 2.2 : 1.8} />
-                      </span>
-                      {n.short}
-                    </Link>
-                  );
-                })}
-              </nav>
+            <TopBar pathname={pathname} status={status} queue={queue} onSearch={() => setCmdOpen(true)} onRead={refreshStatus} />
+            <div className="min-h-dvh pb-[calc(96px+env(safe-area-inset-bottom))] pt-[60px] md:pb-0 md:pt-[var(--nav-h)]">
+              {status.owner && status.missing.length > 0 && <EnvBanner status={status} />}
+              <main key={pathname} className="page-in min-w-0 overflow-x-clip">
+                {children}
+              </main>
             </div>
+            <TabBar pathname={pathname} onSearch={() => setCmdOpen(true)} />
           </PeekProvider>
           <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} owner={status.owner} />
           <Toaster
             position="bottom-right"
             offset={16}
-            mobileOffset={{ bottom: 84 }}
-            toastOptions={{ className: "!rounded-[14px] !bg-[var(--menu)] !text-ink !border-0 !shadow-[var(--shadow-lg)] !font-sans !text-[13.5px]" }}
+            mobileOffset={{ bottom: 96 }}
+            toastOptions={{ className: "!rounded-[20px] !bg-[var(--menu)] !text-ink !border-0 !shadow-[var(--shadow-lg)] !font-sans !text-[13.5px]" }}
           />
           </OwnerCtx.Provider>
         </LiveCtx.Provider>
       </TooltipPrimitive.Provider>
     </ThemeProvider>
+    </MotionConfig>
   );
 }
 
-function Logo() {
-  return <Onca className="h-[38px] shrink-0 text-ink transition-transform duration-300 ease-out group-hover/logo:-rotate-6" />;
-}
+const PRIMARY = NAV.filter((n) => n.href !== "/settings");
+const iconBtn = "relative grid size-9 place-items-center rounded-full text-ink-2 transition-[background-color,color,transform] duration-300 ease-[var(--ease-out)] hover:bg-hover hover:text-ink active:scale-90 data-[state=open]:bg-active data-[state=open]:text-ink";
 
-function SideLink({ href, label, Icon, active, collapsed }: { href: string; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; active: boolean; collapsed: boolean }) {
+type BarProps = { pathname: string; status: ShellStatus; queue: QueueStatus | null; onSearch: () => void; onRead: () => void };
+
+/** Navegação flutuante. No celular o título da página aparece aqui quando o título grande sai de cena. */
+function TopBar({ pathname, status, queue, onSearch, onRead }: BarProps) {
+  const { scrollY } = useScroll();
+  const titleOpacity = useTransform(scrollY, [44, 84], [0, 1]);
+  const titleY = useTransform(scrollY, [44, 84], [8, 0]);
+  const markOpacity = useTransform(scrollY, [20, 60], [1, 0]);
+  const current = navFor(pathname);
   return (
-    <Tip content={collapsed ? label : null} side="right">
-      <Link
-        href={href}
-        aria-current={active ? "page" : undefined}
-        className={cn("group relative flex h-[34px] items-center gap-2.5 rounded-full px-2.5 text-[14px] transition-colors", active ? "font-medium text-ink" : "text-ink-2 hover:bg-hover hover:text-ink", collapsed && "justify-center px-0")}
-      >
-        {active && <motion.span layoutId="nav-active" transition={spring} className="absolute inset-0 -z-10 rounded-full bg-surface shadow-sm ring-1 ring-hairline" />}
-        <Icon className={cn("size-[18px] shrink-0 transition-transform duration-200 group-hover:scale-105", active ? "text-brand" : "text-ink-3")} strokeWidth={active ? 2.1 : 1.8} />
-        {!collapsed && <span className="truncate">{label}</span>}
-      </Link>
-    </Tip>
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40">
+      <div className="scroll-edge absolute inset-x-0 top-0 h-[72px] md:h-[92px]" aria-hidden />
+      <div className="relative mx-auto grid h-[60px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-4 md:h-[var(--nav-h)] md:px-6">
+        <Link href="/" className="group/logo pointer-events-auto flex items-center gap-2 justify-self-start rounded-full" aria-label="UseHitzz, início">
+          <Onca className="h-9 shrink-0 text-ink transition-transform duration-500 ease-[var(--ease-out)] group-hover/logo:-rotate-12 group-active/logo:scale-90" />
+          <motion.span style={{ opacity: markOpacity }} className="md:hidden">
+            <Wordmark className="h-[22px] text-ink" />
+          </motion.span>
+          <Wordmark className="hidden h-[24px] text-ink lg:block" />
+        </Link>
+
+        <motion.span style={{ opacity: titleOpacity, y: titleY }} className="font-display text-[17px] font-semibold text-ink md:hidden" aria-hidden>
+          {current?.label}
+        </motion.span>
+        <nav aria-label="Navegação principal" className="floating pointer-events-auto hidden rounded-full p-1 md:flex">
+          {PRIMARY.map((n) => {
+            const active = isActive(pathname, n.href);
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={active ? "page" : undefined}
+                className={cn("relative flex h-9 items-center rounded-full px-3.5 text-[14px] font-medium transition-[color,transform] duration-300 active:scale-95 lg:px-[18px]", active ? "text-on-accent" : "text-ink-2 hover:text-ink")}
+              >
+                {active && <motion.span layoutId="nav-active" transition={spring} className="absolute inset-0 rounded-full bg-accent" />}
+                <span className="relative">{n.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="floating pointer-events-auto flex items-center justify-self-end rounded-full p-1">
+          <Tip content={<span>Buscar <span className="opacity-60">⌘K</span></span>} side="bottom">
+            <button onClick={onSearch} className={cn(iconBtn, "hidden md:grid")} aria-label="Buscar (⌘K)">
+              <Search className="size-[18px]" />
+            </button>
+          </Tip>
+          <NotificationsButton status={queue} onRead={onRead} />
+          <AccountMenu status={status} queue={queue} />
+        </div>
+      </div>
+    </header>
   );
 }
 
-function SideButton({ icon, label, onClick, hint, collapsed, badge }: { icon: ReactNode; label: string; onClick?: () => void; hint?: ReactNode; collapsed: boolean; badge?: number }) {
+function TabBar({ pathname, onSearch }: { pathname: string; onSearch: () => void }) {
   return (
-    <Tip content={collapsed ? label : null} side="right">
-      <button onClick={onClick} className={cn("group relative flex h-[34px] w-full items-center gap-2.5 rounded-full px-2.5 text-left text-[14px] text-ink-2 transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover", collapsed && "justify-center px-0")} aria-label={label}>
-        <span className="relative text-ink-3 transition-transform duration-200 group-hover:scale-105">
-          {icon}
-          {collapsed && <Badge n={badge} className="-right-1.5 -top-1" />}
-        </span>
-        {!collapsed && (
-          <>
-            <span className="flex-1 truncate">{label}</span>
-            {badge ? <Badge n={badge} className="static" /> : <span className="opacity-0 transition-opacity group-hover:opacity-100">{hint}</span>}
-          </>
-        )}
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 px-3 pb-[calc(12px+env(safe-area-inset-bottom))] md:hidden">
+      <nav className="floating pointer-events-auto flex min-w-0 flex-1 rounded-full p-1" aria-label="Navegação">
+        {PRIMARY.map((n) => {
+          const active = isActive(pathname, n.href);
+          const Icon = n.icon;
+          return (
+            <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cn("relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-[color,transform] duration-300 active:scale-90", active ? "text-brand" : "text-ink-2")}>
+              {active && <motion.span layoutId="tab-active" transition={spring} className="absolute inset-0 rounded-full bg-active" />}
+              <motion.span animate={active ? { scale: [1, 1.22, 1] } : { scale: 1 }} transition={{ duration: 0.4 }} className="relative">
+                <Icon className="size-[21px]" strokeWidth={active ? 2.3 : 1.9} />
+              </motion.span>
+              <span className="relative">{n.short}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <button onClick={onSearch} className="floating pointer-events-auto grid size-[60px] shrink-0 place-items-center rounded-full text-ink transition-transform duration-300 active:scale-90" aria-label="Buscar">
+        <Search className="size-[21px]" />
       </button>
-    </Tip>
+    </div>
+  );
+}
+
+/** Conta: o que não é conteúdo (fila, aparência, ajustes, sessão). */
+function AccountMenu({ status, queue }: { status: ShellStatus; queue: QueueStatus | null }) {
+  const [open, setOpen] = useState(false);
+  const busy = queue ? queue.running.length + queue.queued : 0;
+  const row = "flex h-10 items-center gap-3 rounded-[12px] px-3 text-[14px] text-ink transition-colors hover:bg-hover active:bg-active [&_svg]:size-[17px] [&_svg]:text-ink-2";
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className={iconBtn} aria-label={busy ? `Conta e ajustes, ${busy} tarefas na fila` : "Conta e ajustes"}>
+        {busy ? <Spinner className="size-[18px] text-brand" /> : <CircleUserRound className="size-[19px]" />}
+        {!busy && Boolean(queue?.failed24h) && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-warn" />}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content side="bottom" align="end" sideOffset={12} collisionPadding={12} className="menu-surface z-[70] w-[min(300px,calc(100vw-24px))] rounded-[24px] p-2">
+          <div className="px-3 pb-2 pt-2">
+            <div className="font-display text-[17px] font-semibold text-ink">{status.owner ? "Administrador" : "Equipe"}</div>
+            <div className="text-[12.5px] text-ink-3">{status.owner ? "Coleta, análises e roteiros liberados" : "Acesso de consulta"}</div>
+          </div>
+          <Link href="/settings#fila" onClick={() => setOpen(false)} className="block">
+            <QueueWidget status={queue} />
+          </Link>
+          <div className="mt-2" onClick={() => setOpen(false)}>
+            <Link href="/wrapped" className={row}>
+              <HeartSpot className="size-[15px] text-brand" /> Wrapped 2026
+            </Link>
+            <Link href="/settings" className={row}>
+              <Settings /> Configurações
+            </Link>
+            {status.auth && !status.owner && (
+              <a href="/api/logout?modo=admin" className={row}>
+                <KeyRound /> Entrar como administrador
+              </a>
+            )}
+            {status.auth && (
+              <a href="/api/logout" className={row}>
+                <LogOut /> Sair
+              </a>
+            )}
+          </div>
+          <div className="mt-2 p-1">
+            <ThemeSegment />
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -412,7 +322,7 @@ function Badge({ n, className }: { n?: number; className?: string }) {
 function EnvBanner({ status }: { status: ShellStatus }) {
   return (
     <div role="status" className="page-in px-page mt-4">
-      <div className="flex items-start gap-3 rounded-[8px] bg-warn/10 px-4 py-3 text-[13px] leading-relaxed text-ink">
+      <div className="flex items-start gap-3 rounded-[16px] bg-warn/10 px-4 py-3 text-[13px] leading-relaxed text-ink">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />
         <div className="min-w-0">
           <span className="font-semibold">Falta configurar: </span>
@@ -440,30 +350,11 @@ function EnvBanner({ status }: { status: ShellStatus }) {
   );
 }
 
-/** Indicador discreto no topo: fila rodando, falhas ou tudo em dia. */
-function LiveStatus({ status }: { status: QueueStatus | null }) {
-  if (!status) return null;
-  const busy = status.running.length + status.queued;
-  const label = busy ? `${busy} na fila` : status.failed24h ? `${status.failed24h} falha${status.failed24h > 1 ? "s" : ""}` : "Em dia";
-  const tip = status.lastScrape ? `Última coleta ${fmtAgo(status.lastScrape)}` : "Nenhuma coleta real ainda";
-  return (
-    <Tip content={tip} side="bottom">
-      <Link href="/settings#fila" className="mr-1 hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink sm:inline-flex">
-        <span className="relative grid size-2 place-items-center">
-          {busy > 0 && <span className="absolute inset-0 animate-ping rounded-full bg-[var(--band-below)] opacity-60" />}
-          <span className={cn("relative size-2 rounded-full", busy ? "bg-[var(--band-below)]" : status.failed24h ? "bg-warn" : "bg-good")} />
-        </span>
-        {label}
-      </Link>
-    </Tip>
-  );
-}
-
 function QueueWidget({ status }: { status: QueueStatus | null }) {
   if (!status) return <div className="skeleton h-14" />;
   const busy = status.running.length + status.queued;
   return (
-    <div className="rounded-[12px] bg-surface/60 px-2.5 py-2.5 text-ink-2 ring-1 ring-hairline">
+    <div className="rounded-[16px] bg-accent-soft px-3 py-3 text-ink-2">
       <div className="flex items-center gap-2 text-[12.5px] font-medium text-ink">
         {busy && status.running.length ? <Spinner className="text-ink" /> : busy ? <RefreshCw className="size-3.5 text-ink-3" /> : status.failed24h ? <CircleAlert className="size-3.5 text-warn" /> : <CircleCheck className="size-3.5 text-good" />}
         <span className="truncate">{busy ? `${busy} ${busy === 1 ? "tarefa" : "tarefas"} na fila` : status.failed24h ? `${status.failed24h} falha(s) nas últimas 24h` : "Tudo processado"}</span>
@@ -486,7 +377,7 @@ function QueueWidget({ status }: { status: QueueStatus | null }) {
   );
 }
 
-function NotificationsButton({ status, onRead, variant }: { status: QueueStatus | null; onRead: () => void; variant: "side" | "rail" | "icon" }) {
+function NotificationsButton({ status, onRead, }: { status: QueueStatus | null; onRead: () => void }) {
   const unread = status?.unread ?? 0;
   const markRead = async () => {
     await fetch("/api/notifications", { method: "POST" });
@@ -495,21 +386,15 @@ function NotificationsButton({ status, onRead, variant }: { status: QueueStatus 
   return (
     <Popover.Root onOpenChange={(o) => !o && unread && markRead()}>
       <Popover.Trigger asChild>
-        {variant === "icon" ? (
-          <button className="relative grid size-8 place-items-center rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink" aria-label={`Notificações${unread ? ` (${unread} novas)` : ""}`}>
-            <Bell className="size-[18px]" />
-            <Badge n={unread} className="right-0.5 top-0.5" />
-          </button>
-        ) : (
-          <div>
-            <SideButton collapsed={variant === "rail"} icon={<Inbox className="size-[18px]" />} label="Caixa de entrada" badge={unread} />
-          </div>
-        )}
+        <button className={iconBtn} aria-label={`Notificações${unread ? ` (${unread} novas)` : ""}`}>
+          <Bell className="size-[18px]" />
+          <Badge n={unread} className="right-0.5 top-0.5" />
+        </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content side={variant === "icon" ? "bottom" : "right"} align={variant === "icon" ? "end" : "start"} sideOffset={8} collisionPadding={12} className="menu-surface z-[70] w-[min(340px,calc(100vw-24px))] rounded-[14px] p-1">
+        <Popover.Content side="bottom" align="end" sideOffset={12} collisionPadding={12} className="menu-surface z-[70] w-[min(360px,calc(100vw-24px))] rounded-[24px] p-2">
           <div className="flex items-center justify-between px-2.5 pb-1 pt-2">
-            <span className="text-[13px] font-semibold text-ink">Caixa de entrada</span>
+            <span className="font-display text-[17px] font-semibold text-ink">Notificações</span>
             {unread > 0 && <span className="text-[12px] text-ink-3">{unread} nova{unread > 1 ? "s" : ""}</span>}
           </div>
           <div className="scrollbar-thin max-h-[60vh] overflow-auto">
@@ -521,7 +406,7 @@ function NotificationsButton({ status, onRead, variant }: { status: QueueStatus 
             )}
             {status?.notifications.map((n) => {
               const body = (
-                <div className="flex gap-2.5 rounded-[6px] px-2.5 py-2 transition-colors hover:bg-hover">
+                <div className="flex gap-2.5 rounded-[11px] px-2.5 py-2 transition-colors hover:bg-hover">
                   <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-[var(--band-below)]")} />
                   <div className="min-w-0">
                     <div className="text-[13px] font-medium text-ink">{n.title}</div>
@@ -545,21 +430,14 @@ function NotificationsButton({ status, onRead, variant }: { status: QueueStatus 
   );
 }
 
-/** Cabeçalho de página no estilo Notion: ícone grande, título, descrição e ações. */
+/** Título grande da página. No celular ele encolhe para a barra do topo conforme a rolagem. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
-  const pathname = usePathname();
-  const Icon = navFor(pathname)?.icon;
   return (
-    <header className="px-page pb-8 pt-8 md:pb-10 md:pt-14">
-      {Icon && (
-        <motion.div initial={{ opacity: 0, scale: 0.8, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 300, damping: 18 }} className="mb-5 grid size-12 place-items-center rounded-full bg-brand-soft text-brand md:size-14">
-          <Icon className="size-6 md:size-7" strokeWidth={1.7} />
-        </motion.div>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 max-w-[760px]">
-          <h1 className="font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink md:text-[44px]">{title}</h1>
-          {subtitle && <div className="mt-2.5 text-[14.5px] leading-relaxed text-ink-2 md:text-[15px]">{subtitle}</div>}
+    <header className="px-page pb-7 pt-5 md:pb-10 md:pt-12">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div className="min-w-0 max-w-[720px]">
+          <h1 className="font-display text-[40px] font-semibold leading-[1.02] tracking-[-0.03em] text-ink md:text-[64px]">{title}</h1>
+          {subtitle && <div className="mt-2.5 text-[15px] leading-relaxed text-ink-2 md:text-[17px]">{subtitle}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

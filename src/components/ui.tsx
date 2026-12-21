@@ -1,12 +1,14 @@
 "use client";
 
 import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { motion, useReducedMotion, animate } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/cn";
 
-export const spring = { type: "spring" as const, stiffness: 420, damping: 34, mass: 0.8 };
-export const softSpring = { type: "spring" as const, stiffness: 260, damping: 30 };
+/** Molas do app: resposta rápida sem quique, suave para superfícies grandes, e com um leve quique para o que a pessoa acabou de tocar. */
+export const spring = { type: "spring" as const, duration: 0.38, bounce: 0.12 };
+export const softSpring = { type: "spring" as const, duration: 0.6, bounce: 0.08 };
+export const bouncy = { type: "spring" as const, duration: 0.55, bounce: 0.34 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
@@ -24,12 +26,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0",
+        "inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium transition-[background-color,color,box-shadow,transform] duration-300 ease-[var(--ease-out)] active:scale-[0.95] active:duration-100 disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0",
         size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-9 px-4 text-[13.5px]",
         variant === "primary" && "bg-accent text-on-accent shadow-sm hover:bg-accent-hover",
-        variant === "secondary" && "bg-surface text-ink ring-1 ring-hairline-strong hover:bg-hover",
+        variant === "secondary" && "bg-accent-soft text-ink hover:bg-active",
         variant === "ghost" && "text-ink-2 hover:bg-hover hover:text-ink",
-        variant === "danger" && "bg-surface text-bad ring-1 ring-hairline-strong hover:bg-bad/8",
+        variant === "danger" && "bg-bad/10 text-bad hover:bg-bad/16",
         className,
       )}
       {...rest}
@@ -49,9 +51,9 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-export function Card({ className, children, interactive, ...rest }: React.HTMLAttributes<HTMLDivElement> & { interactive?: boolean }) {
+export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("rounded-[var(--radius-card)] bg-surface ring-1 ring-hairline", interactive && "block-hover", className)} {...rest}>
+    <div className={cn("rounded-[var(--radius-card)] bg-surface shadow-sm", className)} {...rest}>
       {children}
     </div>
   );
@@ -61,10 +63,10 @@ export function SectionTitle({ children, hint, action, id }: { children: ReactNo
   return (
     <div className="mb-4 flex items-end justify-between gap-3">
       <div className="min-w-0">
-        <h2 id={id} className="font-display text-[20px] font-semibold tracking-[-0.01em] text-ink">
+        <h2 id={id} className="font-display text-[24px] font-semibold leading-tight tracking-[-0.015em] md:text-[28px] text-ink">
           {children}
         </h2>
-        {hint && <p className="mt-1 max-w-[70ch] text-[13px] leading-relaxed text-ink-3">{hint}</p>}
+        {hint && <p className="mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-ink-2">{hint}</p>}
       </div>
       {action}
     </div>
@@ -96,27 +98,51 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("skeleton", className)} aria-hidden />;
 }
 
-/** Contador animado (respeita prefers-reduced-motion). */
-export function AnimatedNumber({ value, format = (n) => new Intl.NumberFormat("pt-BR").format(Math.round(n)), className }: { value: number; format?: (n: number) => string; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
+const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+/** Número em que cada algarismo rola até o lugar, da direita para a esquerda. */
+export function RollingNumber({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+  const [ref, seen] = useInView<HTMLSpanElement>("0px");
   const reduce = useReducedMotion();
-  const prev = useRef(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (reduce) {
-      el.textContent = format(value);
-      return;
-    }
-    const c = animate(prev.current, value, {
-      duration: 0.6,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (v) => (el.textContent = format(v)),
-    });
-    prev.current = value;
-    return () => c.stop();
-  }, [value, reduce, format]);
-  return <span ref={ref} className={cn("tabular", className)}>{format(0)}</span>;
+  const chars = [...text];
+  return (
+    <span ref={ref} className={cn("tabular inline-flex leading-none", className)}>
+      <span className="sr-only">{text}</span>
+      {chars.map((c, i) => {
+        const d = DIGITS.indexOf(c);
+        const key = chars.length - i;
+        if (d < 0 || reduce)
+          return (
+            <span key={key} aria-hidden className="whitespace-pre">
+              {c}
+            </span>
+          );
+        return (
+          <span key={key} aria-hidden className="relative -mt-[0.1em] inline-block overflow-hidden pt-[0.1em]">
+            <span className="invisible">{c}</span>
+            <motion.span
+              className="absolute inset-x-0 top-[0.1em] flex flex-col items-center"
+              initial={{ y: "0%" }}
+              animate={{ y: seen ? `${-d * 10}%` : "0%" }}
+              transition={{ type: "spring", duration: 1.1, bounce: 0.14, delay: delay + (chars.length - i) * 0.05 }}
+            >
+              {DIGITS.map((n) => (
+                <span key={n} className="block h-[1em] leading-none">
+                  {n}
+                </span>
+              ))}
+            </motion.span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+const defaultFormat = (n: number) => new Intl.NumberFormat("pt-BR").format(Math.round(n));
+
+export function AnimatedNumber({ value, format = defaultFormat, className }: { value: number; format?: (n: number) => string; className?: string }) {
+  return <RollingNumber text={format(value)} className={className} />;
 }
 
 export function Tip({ content, children, side = "top" }: { content: ReactNode; children: ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
@@ -128,7 +154,7 @@ export function Tip({ content, children, side = "top" }: { content: ReactNode; c
         <Tooltip.Content
           side={side}
           sideOffset={6}
-          className="tooltip z-[80] max-w-72 rounded-[8px] px-2.5 py-1 text-[12px] font-medium leading-snug"
+          className="tooltip z-[80] max-w-72 rounded-[16px] px-2.5 py-1 text-[12px] font-medium leading-snug"
         >
           {content}
         </Tooltip.Content>
@@ -148,9 +174,9 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={cn("relative z-10 inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
+            className={cn("relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
           >
-            {active && <motion.span layoutId={`seg-${label}`} transition={spring} className="absolute inset-0 -z-10 rounded-full bg-surface shadow-sm ring-1 ring-hairline" />}
+            {active && <motion.span layoutId={`seg-${label}`} transition={spring} className="absolute inset-0 -z-10 rounded-full bg-surface shadow-[0_1px_4px_rgba(20,16,14,.14)]" />}
             {o.icon}
             {o.label}
           </button>
@@ -178,9 +204,9 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function Stat({ label, value, sub, format }: { label: string; value: number | null; sub?: ReactNode; format?: (n: number) => string }) {
   return (
     <div>
-      <div className="text-[13px] text-ink-2">{label}</div>
-      <div className="mt-2 font-display text-[36px] font-semibold leading-none tracking-[-0.02em] text-ink">{value === null ? "—" : <AnimatedNumber value={value} format={format} />}</div>
-      {sub && <div className="mt-2 text-[12.5px] text-ink-3">{sub}</div>}
+      <div className="text-[14px] text-ink-2">{label}</div>
+      <div className="mt-2 font-display text-[48px] font-semibold leading-none tracking-[-0.03em] text-ink md:text-[60px]">{value === null ? "Sem dados" : <AnimatedNumber value={value} format={format} />}</div>
+      {sub && <div className="mt-2 text-[13px] text-ink-3">{sub}</div>}
     </div>
   );
 }
