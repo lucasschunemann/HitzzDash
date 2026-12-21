@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { RefreshCw, PenLine, UserPlus, Film, AtSign, ArrowRight, Sparkles, Sun, Moon, Monitor, CornerDownLeft } from "lucide-react";
 import { NAV } from "./nav";
+import { HeartSpot } from "./brand";
 import { hookLabel } from "@/lib/taxonomy";
 import { useTheme } from "./theme";
 
@@ -42,7 +43,7 @@ export function CommandMenu({ open, onOpenChange, owner }: { open: boolean; onOp
     else toast.error(j.error ?? "Não foi possível iniciar a coleta");
   };
 
-  const item = "group flex h-9 cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 text-[14px] text-ink transition-colors aria-selected:bg-hover [&>svg:first-child]:text-ink-3";
+  const item = "group flex h-11 cursor-pointer items-center gap-2.5 rounded-[14px] px-3.5 text-[15px] text-ink transition-colors aria-selected:bg-hover [&>svg:first-child]:text-ink-3";
   const group = "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-3";
   const theme = (t: "light" | "dark" | "system") => {
     onOpenChange(false);
@@ -53,7 +54,7 @@ export function CommandMenu({ open, onOpenChange, owner }: { open: boolean; onOp
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-in fixed inset-0 z-[90] bg-[var(--overlay)]" />
-        <Dialog.Content className="dialog-in fixed left-1/2 top-[12vh] z-[91] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[8px] bg-[var(--menu)] shadow-[var(--shadow-lg)]" aria-describedby={undefined}>
+        <Dialog.Content className="dialog-in fixed left-1/2 top-[12vh] z-[91] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[28px] bg-[var(--menu)] shadow-[var(--shadow-lg)]" aria-describedby={undefined}>
           <Dialog.Title className="sr-only">Menu de comandos</Dialog.Title>
           <Command shouldFilter={false} loop>
             <Command.Input
@@ -61,9 +62,9 @@ export function CommandMenu({ open, onOpenChange, owner }: { open: boolean; onOp
               onValueChange={setQ}
               autoFocus
               placeholder="Buscar vídeos, contas ou ações…"
-              className="h-13 w-full border-b border-hairline bg-transparent px-4 text-[16px] text-ink outline-none placeholder:text-ink-3"
+              className="h-16 w-full border-b border-hairline bg-transparent px-6 text-[19px] text-ink outline-none placeholder:text-ink-3"
             />
-            <Command.List className="scrollbar-thin max-h-[56vh] overflow-auto p-1.5">
+            <Command.List className="scrollbar-thin max-h-[56vh] overflow-auto p-2.5">
               <Command.Empty className="py-10 text-center text-[13.5px] text-ink-3">Nada encontrado.</Command.Empty>
               {!q && (
                 <Command.Group heading="Ações" className={group}>
@@ -84,6 +85,9 @@ export function CommandMenu({ open, onOpenChange, owner }: { open: boolean; onOp
                   )}
                   <Command.Item className={item} onSelect={() => go("/videos?band=breakout")}>
                     <Sparkles className="size-4 text-ink-3" /> Ver só breakouts
+                  </Command.Item>
+                  <Command.Item className={item} onSelect={() => go("/wrapped")}>
+                    <HeartSpot className="size-4" /> Abrir o Wrapped 2026
                   </Command.Item>
                 </Command.Group>
               )}

@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import type { ClientVideoRow } from "@/server/data";
 import { BAND_LABEL, type Band } from "@/lib/scoring";
-import { fmtRatio, fmtScore, fmtDate, fmtCompact } from "@/lib/format";
+import { fmtRatio, fmtScore, fmtDate } from "@/lib/format";
 import { hookLabel } from "@/lib/taxonomy";
 import { BAND_VAR } from "./badges";
 import { useInView } from "./ui";
@@ -17,7 +17,7 @@ function ChartTooltip({ hover }: { hover: Hover }) {
   if (!hover) return null;
   return (
     <div
-      className="tooltip pointer-events-none absolute z-20 max-w-60 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-[6px] px-2.5 py-1.5 text-[12px] leading-snug"
+      className="tooltip pointer-events-none absolute z-20 max-w-60 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-[11px] px-2.5 py-1.5 text-[12px] leading-snug"
       style={{ left: hover.x, top: hover.y }}
     >
       {hover.content}
@@ -162,7 +162,7 @@ export function RankBars({ items, onSelect, selected, unit = "score" }: { items:
             key={it.key}
             role="listitem"
             onClick={() => onSelect?.(it.key)}
-            className={cn("group grid w-full grid-cols-[minmax(0,150px)_1fr_auto] items-center gap-3 rounded-[6px] px-2 py-1 text-left transition-colors hover:bg-hover sm:grid-cols-[minmax(0,190px)_1fr_auto]", selected === it.key && "bg-surface-2")}
+            className={cn("group grid w-full grid-cols-[minmax(0,150px)_1fr_auto] items-center gap-3 rounded-[11px] px-2 py-1 text-left transition-colors hover:bg-hover sm:grid-cols-[minmax(0,190px)_1fr_auto]", selected === it.key && "bg-surface-2")}
             title={typeof it.tooltip === "string" ? it.tooltip : undefined}
           >
             <span className={cn("truncate text-[12.5px]", small ? "text-ink-3" : "text-ink")}>{it.label}</span>
@@ -173,7 +173,7 @@ export function RankBars({ items, onSelect, selected, unit = "score" }: { items:
                   initial={reduce ? false : { scaleX: 0 }}
                   animate={seen ? { scaleX: 1 } : undefined}
                   transition={{ delay: i * 0.03, type: "spring", stiffness: 220, damping: 28 }}
-                  className="absolute top-1 h-3 rounded-[4px]"
+                  className="absolute top-1 h-3 rounded-full"
                   style={{
                     left: `${left}%`,
                     width: `max(${width}%, 2px)`,
@@ -234,7 +234,7 @@ export function Heatmap({ weeks, rows, labels }: { weeks: number[]; rows: { key:
                       initial={reduce ? false : { opacity: 0 }}
                       animate={seen ? { opacity: 1 } : undefined}
                       transition={{ delay: (ri + ci) * 0.015 }}
-                      className="h-6 min-w-7 rounded-[5px]"
+                      className="h-6 min-w-7 rounded-[9px]"
                       style={{ background: `var(--seq-${step(c.n)})` }}
                       onMouseEnter={(e) => {
                         const b = wrap.current!.getBoundingClientRect();
@@ -273,42 +273,6 @@ export function Heatmap({ weeks, rows, labels }: { weeks: number[]; rows: { key:
   );
 }
 
-/** Barras simples (uma série) com rótulo de valor, para comparar contas. */
-const UNITS = {
-  compact: (n: number) => fmtCompact(n),
-  pct: (n: number) => `${Math.round(n * 100)}%`,
-  perWeek: (n: number) => `${n.toFixed(1).replace(".", ",")}/sem`,
-};
-
-export function CompareBars({ items, unit = "compact", highlight }: { items: { key: string; label: string; value: number | null; sub?: string }[]; unit?: keyof typeof UNITS; highlight?: string }) {
-  const format = UNITS[unit];
-  const [ref, seen] = useInView<HTMLDivElement>();
-  const reduce = useReducedMotion();
-  const max = Math.max(1e-9, ...items.map((i) => i.value ?? 0));
-  return (
-    <div ref={ref} className="space-y-1.5">
-      {items.map((it, i) => (
-        <div key={it.key} className="grid grid-cols-[minmax(0,130px)_1fr_auto] items-center gap-3">
-          <span className={cn("truncate text-[12.5px]", it.key === highlight ? "font-semibold text-ink" : "text-ink-2")}>{it.label}</span>
-          <span className="relative h-4">
-            <motion.span
-              initial={reduce ? false : { scaleX: 0 }}
-              animate={seen ? { scaleX: 1 } : undefined}
-              transition={{ delay: i * 0.04, type: "spring", stiffness: 220, damping: 28 }}
-              className="absolute inset-y-0.5 left-0 rounded-[4px]"
-              style={{ width: `${((it.value ?? 0) / max) * 100}%`, transformOrigin: "left", background: it.key === highlight ? "var(--accent)" : "var(--seq-4)" }}
-            />
-          </span>
-          <span className="w-20 text-right text-[12px] font-medium text-ink tabular">
-            {it.value === null ? "—" : format(it.value)}
-            {it.sub && <span className="block text-[10.5px] font-normal text-ink-3">{it.sub}</span>}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const CAT = ["var(--cat-1)", "var(--cat-2)", "var(--cat-3)", "var(--cat-other)"];
 
 /** Barra 100% empilhada (mix de formatos por conta). Máx. 3 categorias + "Outros". */
@@ -334,14 +298,14 @@ export function MixBars({ rows, labels }: { rows: { key: string; label: string; 
           </span>
         ))}
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-3">
         {rows.map((r, ri) => {
           const total = Object.values(r.mix).reduce((a, b) => a + b, 0) || 1;
           const parts = cats.map((c) => (c === "__other" ? Object.entries(r.mix).filter(([k]) => !top.includes(k)).reduce((s, [, v]) => s + v, 0) : (r.mix[c] ?? 0)));
           return (
             <div key={r.key} className="grid grid-cols-[minmax(0,130px)_1fr] items-center gap-3">
               <span className="truncate text-[12.5px] text-ink-2">{r.label}</span>
-              <motion.div initial={reduce ? false : { scaleX: 0 }} animate={seen ? { scaleX: 1 } : undefined} transition={{ delay: ri * 0.04, type: "spring", stiffness: 200, damping: 28 }} style={{ transformOrigin: "left" }} className="flex h-4 gap-[2px] overflow-hidden rounded-[4px]">
+              <motion.div initial={reduce ? false : { scaleX: 0 }} animate={seen ? { scaleX: 1 } : undefined} transition={{ delay: ri * 0.04, type: "spring", stiffness: 200, damping: 28 }} style={{ transformOrigin: "left" }} className="flex h-7 gap-[3px] overflow-hidden rounded-full">
                 {parts.map((p, i) =>
                   p > 0 ? (
                     <span key={i} title={`${cats[i] === "__other" ? "Outros" : labelOf(cats[i])}: ${Math.round((p / total) * 100)}%`} style={{ width: `${(p / total) * 100}%`, background: colors[i] }} />

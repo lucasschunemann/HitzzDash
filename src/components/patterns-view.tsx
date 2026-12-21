@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { ArrowRight, TrendingUp, TrendingDown, Minus, Sparkles } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Sparkles } from "lucide-react";
 import type { ClientVideoRow } from "@/server/data";
 import type { GroupStat, Evidence, TrendStat } from "@/lib/patterns";
 import { EVIDENCE_HINT } from "@/lib/patterns";
@@ -29,7 +29,7 @@ export function RankingCard({ title, hint, stats, rows, scriptParam, metric = "s
     n: x.n,
   }));
   return (
-    <Card className="p-5 md:p-6">
+    <Card className="p-5 md:p-7">
       <SectionTitle hint={hint}>{title}</SectionTitle>
       {stats.length === 0 ? (
         <p className="py-6 text-center text-[13px] text-ink-3">Sem dados suficientes.</p>
@@ -40,13 +40,13 @@ export function RankingCard({ title, hint, stats, rows, scriptParam, metric = "s
             {metric === "score" ? "Barra = score mediano relativo à mediana da própria conta (0 = normal). Linha fina = intervalo de 90%. Cinza claro = menos de 5 vídeos." : "Engajamento mediano (curtidas + comentários por view)."}
           </p>
           {s && (
-            <motion.div key={s.key} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="mt-5 rounded-[8px] bg-surface-2 p-4">
+            <motion.div key={s.key} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="mt-5 rounded-[20px] bg-surface-2 p-5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[14px] font-semibold">{s.label}</span>
+                <span className="font-display text-[19px] font-semibold tracking-[-0.015em]">{s.label}</span>
                 <EvidenceBadge level={s.evidence} hint={EVIDENCE_HINT[s.evidence]} />
                 {scriptParam && (
-                  <Link href={`/scripts?new=1&${scriptParam}=${s.key}`} className="group ml-auto inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-hover">
-                    Roteiro com isso <ArrowRight className="nudge size-3.5" />
+                  <Link href={`/scripts?new=1&${scriptParam}=${s.key}`} className="ml-auto inline-flex h-8 items-center rounded-full bg-accent px-3.5 text-[13px] font-medium text-on-accent transition-transform duration-300 active:scale-95">
+                    Criar roteiro
                   </Link>
                 )}
               </div>
@@ -80,7 +80,7 @@ export function TrendList({ trends, labelOf, rows }: { trends: TrendStat[]; labe
   return (
     <div className="divide-y divide-hairline">
       {shown.map((t) => (
-        <div key={t.key} className="-mx-2 rounded-[10px] px-2 py-3 transition-colors hover:bg-hover">
+        <div key={t.key} className="py-3.5">
           <div className="flex flex-wrap items-center gap-2">
             {TREND_ICON[t.status]}
             <span className="min-w-0 truncate text-[13px] font-medium text-ink">{labelOf[t.key] ?? t.key}</span>

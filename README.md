@@ -102,7 +102,7 @@ Equipe ──(senha)──▶ Vercel: dashboard, padrões, roteiros, pedidos
                     dados + imagens WebP         análise no Claude Code
 ```
 
-- Na Vercel não há disco nem processo contínuo. "Coletar", "Atualizar agora" e "Reprocessar" apenas **enfileiram** o trabalho no banco. O Mac executa com `npm run cc -- work`, ou dizendo "processe os pendentes do Hitzz" no Claude Code. A barra lateral mostra quando o Mac processou pela última vez.
+- Na Vercel não há disco nem processo contínuo. "Coletar", "Atualizar agora" e "Reprocessar" apenas **enfileiram** o trabalho no banco. O Mac executa com `npm run cc -- work`, ou dizendo "processe os pendentes do Hitzz" no Claude Code. O menu da conta, no canto superior direito, mostra quando o Mac processou pela última vez.
 - O que roda na hora, mesmo na Vercel: navegar pelos dados, reclassificar hooks, gerenciar contas, pedir roteiros, gerar o esqueleto sem IA e recalcular o resumo pelos números.
 - **Login e papéis**: `DASHBOARD_PASSWORD` é a senha da equipe (só leitura) e `OWNER_PASSWORD` a do dono. Só o dono coleta, pede análise/roteiro/resumo ao Claude, gerencia contas e mexe em configurações; isso é verificado no servidor (a equipe recebe 403) e os botões somem da tela. A equipe consulta tudo, inclusive os 10 roteiros base que chegam toda segunda; gerar roteiro é só do administrador. Sem `OWNER_PASSWORD`, ninguém na Vercel é dono. Localmente, sem senha, você é o dono. Sem `DASHBOARD_PASSWORD`, a Vercel não serve nada.
 - **Atualização da tela**: a cada 20 s na Vercel (funções serverless não mantêm SSE); em tempo real no Mac.
@@ -142,10 +142,11 @@ O ambiente de nuvem (claude.ai/code → seletor de ambiente → **Add cloud envi
 | **SSE (`/api/events`) + `router.refresh()`** | Toda escrita registra um evento em `change_log`; o navegador recebe e re-renderiza a página sem recarregar. |
 | **Radix + Motion + cmdk + sonner** | Primitivas acessíveis (teclado, foco, ARIA), animações com spring, menu Cmd+K e toasts. |
 | **Gráficos em SVG próprio** | Controle total do visual (marcas finas, desenho na entrada, tooltip), sem biblioteca pesada. |
-| **Identidade UseHitzz** | Base da marca: papel creme `#f7f3ee`, tinta `#14100e` (a do site), caramelo de couro `#a8612c` para ação, foco e destaque; no escuro, marrom-quase-preto. Títulos em Jost (geométrica, próxima do wordmark), texto em Inter. Botões e abas em pílula. A onça da marca (vetorizada do favicon do site, `public/brand/onca.svg`) aparece na barra lateral, no login e em telas vazias; o wordmark "use hitzz" é o SVG do site. As pintas de coração da onça marcam os vídeos "Breakout". Dados usam ardósia (abaixo) ↔ caramelo/conhaque (acima). Tokens em `src/app/globals.css`; marca em `src/components/brand.tsx`. |
+| **Identidade UseHitzz** | Base da marca: papel creme `#f7f3ee`, tinta `#14100e` (a do site), caramelo de couro `#a8612c` para ação, foco e destaque; no escuro, marrom-quase-preto. Títulos em Jost (geométrica, próxima do wordmark), texto em Inter. Botões e abas em pílula, cartões brancos com cantos grandes e sombra leve. A onça da marca (vetorizada do favicon do site, `public/brand/onca.svg`) aparece na barra do topo, no login e em telas vazias; o wordmark "use hitzz" é o SVG do site. As pintas de coração da onça marcam os vídeos "Breakout". Dados usam ardósia (abaixo) ↔ caramelo/conhaque (acima). Tokens em `src/app/globals.css`; marca em `src/components/brand.tsx`. |
 | **Imagens no próprio banco** | Capas, frames e avatares viram WebP comprimidos (~20 KB) na tabela `media` do Turso e são servidos por `/api/img` com cache imutável, atrás do login. Substituiu o Vercel Blob, cujo plano Hobby suspendeu a loja ao passar de ~2 mil uploads no mês. O original continua só no worker. |
-| **Tema claro/escuro/sistema** | `data-theme` no `<html>`, aplicado por um script no `<head>` antes da pintura (sem piscar) e salvo no navegador (`hitzz.theme`). Troca pelo botão do topo, pela barra lateral, por `⌘K` ou em Configurações → Aparência. |
-| **Três breakpoints** | Celular (< 768 px): barra superior + tab bar. Tablet (768–1023 px): barra lateral vira trilho de ícones com tooltips. Desktop (≥ 1024 px): barra lateral completa, recolhível com `⌘\`. Margens de página `px-page` (20/40/72 px). |
+| **Tema claro/escuro/sistema** | `data-theme` no `<html>`, aplicado por um script no `<head>` antes da pintura (sem piscar) e salvo no navegador (`hitzz.theme`). Troca pelo menu da conta, por `⌘K` ou em Configurações → Aparência. |
+| **Navegação flutuante** | A barra lateral saiu para o conteúdo usar a largura toda. A partir de 768 px, uma pílula no topo traz as cinco telas; Configurações, tema, Wrapped e estado da fila ficam no menu da conta. No celular (< 768 px), a navegação vai para uma barra embaixo, com a busca ao lado, e o título da página encolhe para o topo ao rolar. Margens de página `px-page` (20/40/72 px). |
+| **Movimento** | Molas do Motion (`spring`, `softSpring`, `bouncy` em `src/components/ui.tsx`). O cartão do resumo cresce até virar a leitura completa, a capa voa até o painel do vídeo, os números rolam como um contador e as barras trocam de ordem quando a métrica muda. `MotionConfig reducedMotion="user"` e as regras em `globals.css` desligam isso para quem pede menos movimento. |
 | **Zod + structured outputs** | Toda saída do Claude é JSON validado por schema (`output_config.format`) e revalidado no servidor. |
 
 ### Modelo de dados (`src/db/schema.ts`)
@@ -208,15 +209,27 @@ Sem `ANTHROPIC_API_KEY`, o gerador roda em **modo heurístico**: escolhe as mesm
 
 ## Telas
 
-- **Hoje**: KPIs, resumo semanal com padrões ranqueados e "o que fazer", oportunidades com atalho para gerar roteiro, outliers da semana, dispersão de desempenho, status da última coleta por conta.
-- **Vídeos**: tabela, galeria e board, com filtros (conta, grupo, faixa, hook, tema, formato, oferta, período, demo), ordenação, busca (`/`) e agrupamento. Clique abre o painel lateral (peek), com transição da capa até o painel; ↑/↓ ou j/k navegam; ⤢ abre a página cheia.
-- **Detalhe do vídeo**: propriedades inline (reclassificação do hook), score explicado, hook, linha do tempo de beats, frames, análise completa, transcrição, status do pipeline com "retomar" e "reanalisar", vídeos parecidos.
-- **Padrões**: tudo da seção acima, com gráficos e evidências clicáveis.
-- **Concorrentes**: conta própria contra a média dos concorrentes, views típicas, frequência, taxa de outliers, mix de formatos, tabela geral e gestão de contas.
-- **Roteiros**: gerador e histórico.
-- **Configurações**: integrações (com teste), conta própria, agendamento, parâmetros de coleta, contas, fila de processamento (tentar de novo, cancelar, retomar pendentes) e dados de demonstração.
+- **Hoje**: resumo da semana num cartão que abre a leitura completa, entrada para o Wrapped, números principais, padrões e oportunidades com atalho para gerar roteiro, outliers da semana, dispersão de desempenho e última coleta por conta.
+- **Vídeos**: galeria (padrão, com três tamanhos de capa), tabela e quadro, com filtros (conta, grupo, faixa, hook, tema, formato, oferta, período, demo), ordenação, busca (`/`) e agrupamento. A escolha fica salva no navegador. Clique abre o painel do vídeo; ↑/↓ ou j/k trocam de vídeo e, no celular, arrastar para baixo fecha.
+- **Detalhe do vídeo**: resultado contra a mediana da conta, métricas, por que performou, o que replicar, hook, linha do tempo de beats, frames, ficha com reclassificação do hook, cálculo do score, transcrição, vídeos parecidos e processamento com "retomar" e "reanalisar".
+- **Padrões**: os padrões mais fortes com as capas que os sustentam, comparação por dimensão (hooks, formatos, temas, estruturas, CTAs, ofertas), lacunas e método.
+- **Concorrentes**: a conta própria ao lado das outras em seis métricas, uma por vez, mix de formatos, tabela com todos os números e gestão de contas.
+- **Roteiros**: gerador, histórico e o roteiro em quadros: cada cena mostra o texto que aparece na tela, com imagem e fala embaixo.
+- **Wrapped** (`/wrapped`): retrospectiva do ano em cenas, descrita abaixo.
+- **Configurações**: aparência, integrações (com teste), conta própria, agendamento, parâmetros de coleta, contas, fila de processamento (tentar de novo, cancelar, retomar pendentes) e dados de demonstração.
 
-Atalhos: `⌘K` busca, ações e tema, `⌘\` recolhe a barra lateral, `/` busca na tabela, `Esc` fecha o painel. Tema claro, escuro ou do sistema; tab bar e sheets no celular. Micro-interações: entrada de página e blocos em cascata, cartões que respondem ao hover, setas que andam, ícone de tema que gira, indicadores com spring, badges que "pulam" — tudo desligado com `prefers-reduced-motion`.
+Atalhos: `⌘K` busca, ações e tema, `/` busca nos vídeos, `Esc` fecha o painel. Tema claro, escuro ou do sistema.
+
+## Wrapped (`src/lib/wrapped.ts`, `src/server/wrapped.ts`, `src/components/wrapped/`)
+
+Retrospectiva em até 12 cenas sobre os assuntos do nicho no ano e os números da conta própria. As mesmas 82 pintas de onça ficam na tela do começo ao fim e se reorganizam para formar cada gráfico.
+
+- **Controles**: avança sozinha. Toque nas laterais ou setas do teclado trocam de cena, segurar ou espaço pausa, `Esc` fecha. Com movimento reduzido, só avança quando a pessoa pede.
+- **Período**: só entra na conta o intervalo que **todas as contas** têm coletado, para a comparação ser justa. Por isso ele pode ser menor que o ano (em dezembro de 2026, de 20/set a 10/dez). As datas aparecem na capa e em "Como contamos".
+- **Assuntos**: contados por palavras-chave na legenda, no hook e no tema. Um Reel pode contar em mais de um.
+- **Cenas sem dado somem**: sem duas medições de seguidores, por exemplo, a cena de seguidores não aparece.
+- **Imagem final**: "Salvar imagem" gera um PNG de 1080×1920 no navegador, para Stories.
+- Regras testadas em `tests/wrapped.test.ts`.
 
 ## Automação
 
@@ -248,8 +261,8 @@ Na primeira execução, o banco recebe **158 vídeos sintéticos** distribuídos
 
 ```
 src/
-  app/            páginas (Hoje, Vídeos, Padrões, Concorrentes, Roteiros, Configurações) e rotas /api
-  components/     shell, painel lateral, tabelas, gráficos, gerador de roteiros
+  app/            páginas (Hoje, Vídeos, Padrões, Concorrentes, Roteiros, Wrapped, Configurações) e rotas /api
+  components/     navegação, painel do vídeo, tabelas, gráficos, gerador de roteiros, wrapped/
   db/             schema Drizzle e conexão (migra no primeiro acesso)
   lib/            score, padrões, taxonomia, schema da análise, formatação (funções puras)
   server/         Apify, ffmpeg, Scribe, Claude, fila, agenda, pipeline, insights, roteiros, seed

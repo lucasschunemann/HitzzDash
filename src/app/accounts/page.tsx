@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/shell";
 import { Card, SectionTitle, Pill } from "@/components/ui";
-import { CompareBars, MixBars } from "@/components/charts";
+import { MixBars } from "@/components/charts";
+import { AccountCompare } from "@/components/account-compare";
 import { AddAccountForm, AccountTable } from "@/components/account-manager";
 import { accountStats } from "@/server/accounts";
 import { GROUPS, FORMATS, hookLabel } from "@/lib/taxonomy";
@@ -20,26 +21,11 @@ export default async function AccountsPage() {
   const owner = await isOwner();
   const order = { own: 0, competitor: 1, reference: 2 } as const;
   const sorted = [...stats].sort((a, b) => order[a.group] - order[b.group] || (b.medianViews ?? 0) - (a.medianViews ?? 0));
-  const own = stats.find((s) => s.group === "own");
-  const comps = stats.filter((s) => s.group === "competitor");
-  const avg = (xs: (number | null)[]) => {
-    const v = xs.filter((x): x is number => x !== null);
-    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-  };
-  const bench = {
-    ppw: avg(comps.map((c) => c.postsPerWeek)),
-    outlier: avg(comps.map((c) => c.outlierRate)),
-    eng: avg(comps.map((c) => c.medianEngagement)),
-    vpf: avg(comps.map((c) => c.viewsPerFollower)),
-  };
-  const label = (s: (typeof stats)[number]) => `@${s.handle}`;
-  const hl = own ? String(own.id) : undefined;
-
   return (
     <div className="mx-auto max-w-[1320px] pb-24">
       <PageHeader
         title="Concorrentes"
-        subtitle="Compare frequência, alcance típico e taxa de outliers entre as contas, e veja onde a UseHitzz está."
+        subtitle="A UseHitzz ao lado das outras contas, uma métrica por vez."
         actions={
           owner && (
             <ApiButton url="/api/refresh" icon={<RefreshCw className="size-3.5" />} success="Coleta iniciada para {accounts} contas">
@@ -49,59 +35,20 @@ export default async function AccountsPage() {
         }
       />
       <div className="space-y-20 px-page">
-        {own && (
-          <section>
-            <SectionTitle hint="Média dos concorrentes diretos como referência">@{own.handle} contra os concorrentes diretos</SectionTitle>
-            <div className="stagger grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-              {[
-                { label: "Posts por semana", mine: own.postsPerWeek, them: bench.ppw, fmt: (n: number) => n.toFixed(1).replace(".", ",") },
-                { label: "Taxa de outliers", mine: own.outlierRate, them: bench.outlier, fmt: (n: number) => fmtPct(n, 0) },
-                { label: "Engajamento / view", mine: own.medianEngagement, them: bench.eng, fmt: (n: number) => fmtPct(n) },
-                { label: "Views / seguidor", mine: own.viewsPerFollower, them: bench.vpf, fmt: (n: number) => n.toFixed(2).replace(".", ",") },
-              ].map((k) => {
-                const diff = k.mine !== null && k.them ? k.mine / k.them - 1 : null;
-                return (
-                  <Card key={k.label} interactive className="p-5">
-                    <div className="text-[13px] text-ink-2">{k.label}</div>
-                    <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-[28px] font-semibold leading-none tracking-[-0.03em] tabular">{k.mine === null ? "—" : k.fmt(k.mine)}</span>
-                      {diff !== null && (
-                        <span className={`text-[12px] font-medium tabular ${diff >= 0 ? "text-good" : "text-bad"}`}>
-                          {diff >= 0 ? "+" : ""}
-                          {Math.round(diff * 100)}%
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2 text-[12.5px] text-ink-3 tabular">concorrentes: {k.them === null ? "—" : k.fmt(k.them)}</div>
-                  </Card>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        <section aria-label="Comparação entre as contas">
+          <AccountCompare accounts={sorted.map(({ id, handle, group, avatar, followers, medianViews, postsPerWeek, outlierRate, medianEngagement, viewsPerFollower }) => ({ id, handle, group, avatar, followers, medianViews, postsPerWeek, outlierRate, medianEngagement, viewsPerFollower }))} />
+        </section>
 
-        <section className="grid gap-6 lg:grid-cols-2">
-          <Card className="p-5 md:p-6">
-            <SectionTitle hint="Mediana das últimas 30 publicações maduras (sem fixados). Referências ficam na tabela abaixo: a escala delas achataria as barras.">Views típicas</SectionTitle>
-            <CompareBars items={sorted.filter((s) => s.group !== "reference").map((s) => ({ key: String(s.id), label: label(s), value: s.medianViews, sub: s.followers ? `${fmtCompact(s.followers)} seg.` : undefined }))} highlight={hl} />
-          </Card>
-          <Card className="p-5 md:p-6">
-            <SectionTitle hint="Publicações nas últimas 8 semanas ÷ 8">Frequência de postagem</SectionTitle>
-            <CompareBars items={sorted.map((s) => ({ key: String(s.id), label: label(s), value: s.postsPerWeek }))} unit="perWeek" highlight={hl} />
-          </Card>
-          <Card className="p-5 md:p-6">
-            <SectionTitle hint="Parcela dos vídeos acima do normal ou breakout da própria conta">Taxa de outliers</SectionTitle>
-            <CompareBars items={sorted.map((s) => ({ key: String(s.id), label: label(s), value: s.outlierRate, sub: `${s.breakouts} breakouts` }))} unit="pct" highlight={hl} />
-          </Card>
-          <Card className="p-5 md:p-6">
-            <SectionTitle hint="Três formatos mais usados no conjunto; o resto em Outros">Mix de formatos</SectionTitle>
-            <MixBars rows={sorted.map((s) => ({ key: String(s.id), label: label(s), mix: s.formatMix }))} labels={FORMATS} />
+        <section>
+          <SectionTitle hint="Os três formatos mais usados no conjunto das contas. O resto entra em Outros.">Formatos de cada conta</SectionTitle>
+          <Card className="p-6 md:p-9">
+            <MixBars rows={sorted.map((s) => ({ key: String(s.id), label: `@${s.handle}`, mix: s.formatMix }))} labels={FORMATS} />
           </Card>
         </section>
 
         <section>
-          <SectionTitle hint="Resumo por conta">Visão geral</SectionTitle>
-          <div className="scrollbar-thin overflow-x-auto border-t border-hairline">
+          <SectionTitle>Todos os números</SectionTitle>
+          <div className="scrollbar-thin overflow-x-auto rounded-[var(--radius-card)] bg-surface px-4 py-1 shadow-sm">
             <table className="w-full min-w-[760px] text-[13px]">
               <thead>
                 <tr className="border-b border-hairline text-left text-[12.5px] text-ink-3">
@@ -118,7 +65,7 @@ export default async function AccountsPage() {
               </thead>
               <tbody>
                 {sorted.map((s) => (
-                  <tr key={s.id} className={`border-b border-hairline transition-colors hover:bg-hover ${s.group === "own" ? "bg-accent-soft" : ""}`}>
+                  <tr key={s.id} className={`border-b border-hairline last:border-0 ${s.group === "own" ? "font-medium" : ""}`}>
                     <td className="px-2 py-3 font-medium">
                       @{s.handle} {s.isDemo && <Pill tone="warn">demo</Pill>}
                     </td>
@@ -138,7 +85,7 @@ export default async function AccountsPage() {
         </section>
 
         {owner && (
-          <section id="gerenciar">
+          <section id="gerenciar" className="scroll-mt-28">
             <SectionTitle hint="Concorrente direto, referência do mercado ou conta própria. Novas contas entram na fila de coleta na hora.">Gerenciar contas</SectionTitle>
             <div className="mb-5">
               <Suspense>

@@ -14,7 +14,7 @@ import { SCRIPT_CATEGORIES, TONES, hookLabel, themeLabel, formatLabel, ctaLabel,
 import { BEAT_ROLES } from "@/lib/analysis-schema";
 import { fmtAgo, fmtRatio, fmtScore, fmtCompact } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { Button, Card, Pill, Segmented, Skeleton, SectionTitle, EmptyState, Tip, spring } from "./ui";
+import { Button, Card, Pill, Segmented, Skeleton, SectionTitle, EmptyState, Tip, softSpring, spring } from "./ui";
 import { VideoChip } from "./video-card";
 import { useOwner } from "./shell";
 
@@ -121,21 +121,21 @@ export function ScriptStudio({
   const roots = list.filter((s) => !s.parentId || !list.some((p) => p.id === s.parentId));
 
   return (
-    <div className="grid gap-12 px-page lg:grid-cols-[232px_1fr] lg:gap-10 xl:grid-cols-[260px_1fr] xl:gap-14">
+    <div className="grid grid-cols-1 gap-12 px-page lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[300px_minmax(0,1fr)] xl:gap-14">
       {/* Histórico */}
-      <aside className="order-2 lg:sticky lg:top-20 lg:order-1 lg:self-start" aria-label="Histórico de roteiros">
-        <div className="mb-3 flex items-center justify-between">
-          <Segmented label="Filtro do histórico" value={filter} onChange={setFilter} options={[...(latestBatch ? [{ value: "week" as const, label: "Da semana" }] : []), { value: "all" as const, label: "Todos" }, { value: "fav" as const, label: "Favoritos" }]} />
+      <aside className="order-2 lg:scrollbar-thin lg:sticky lg:top-[calc(var(--nav-h)+12px)] lg:order-1 lg:max-h-[calc(100dvh-var(--nav-h)-32px)] lg:self-start lg:overflow-y-auto lg:pb-4" aria-label="Histórico de roteiros">
+        <div className="mb-3 space-y-3">
           {owner && (
-            <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => setShowForm(true)}>
-              Novo
+            <Button variant="primary" className="h-11 w-full" icon={<Plus className="size-4" />} onClick={() => setShowForm(true)}>
+              Novo roteiro
             </Button>
           )}
+          <Segmented label="Filtro do histórico" className="flex [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2" value={filter} onChange={setFilter} options={[...(latestBatch ? [{ value: "week" as const, label: "Da semana" }] : []), { value: "all" as const, label: "Todos" }, { value: "fav" as const, label: "Favoritos" }]} />
         </div>
         {list.length === 0 ? (
-          <p className="rounded-[8px] bg-surface-2 p-4 text-[13px] text-ink-3">{filter === "fav" ? "Nenhum favorito ainda." : filter === "week" ? "Os roteiros base desta semana aparecem aqui na segunda-feira." : "Os roteiros gerados ficam salvos aqui."}</p>
+          <p className="rounded-[16px] bg-surface-2 p-4 text-[13px] text-ink-3">{filter === "fav" ? "Nenhum favorito ainda." : filter === "week" ? "Os roteiros base desta semana aparecem aqui na segunda-feira." : "Os roteiros gerados ficam salvos aqui."}</p>
         ) : (
-          <ul className="stagger space-y-px">
+          <ul className="space-y-0.5 rounded-[24px] bg-surface p-2 shadow-sm">
             {roots.map((s) => {
               const kids = list.filter((k) => k.parentId === s.id);
               return (
@@ -189,7 +189,8 @@ export function ScriptStudio({
 
 function HistoryItem({ s, active, child }: { s: ScriptRow; active: boolean; child?: boolean }) {
   return (
-    <Link href={`/scripts?id=${s.id}`} className={cn("relative block rounded-[6px] px-2.5 py-2 transition-colors", active ? "bg-active" : "hover:bg-hover")}>
+    <Link href={`/scripts?id=${s.id}`} className={cn("relative isolate block rounded-[16px] px-3 py-2.5 transition-colors", !active && "hover:bg-hover")}>
+      {active && <motion.span layoutId="roteiro-ativo" transition={spring} className="absolute inset-0 -z-10 rounded-[16px] bg-active" />}
       <div className="flex items-center gap-1.5">
         {s.favorite && <Star className="size-3 shrink-0 fill-[var(--band-breakout)] text-[var(--band-breakout)]" />}
         <span className={cn("truncate text-[14px]", active ? "font-medium text-ink" : "text-ink-2")}>{s.title}</span>
@@ -218,17 +219,17 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
     <Card className="p-6 md:p-8">
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[20px] font-semibold tracking-[-0.015em]">Novo roteiro</h2>
-          <p className="mt-1 text-[13.5px] text-ink-3">O gerador primeiro lê o dataset e escolhe tema, hook, ângulo e estrutura; só depois escreve.</p>
+          <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em]">Novo roteiro</h2>
+          <p className="mt-1 text-[13.5px] text-ink-3">O gerador primeiro lê o dataset e escolhe tema, hook, ângulo e estrutura; depois escreve.</p>
         </div>
         {onCancel && (
-          <button onClick={onCancel} className="grid size-7 place-items-center rounded-[6px] text-ink-3 hover:bg-hover" aria-label="Fechar formulário">
+          <button onClick={onCancel} className="grid size-7 place-items-center rounded-[11px] text-ink-3 hover:bg-hover" aria-label="Fechar formulário">
             <X className="size-4" />
           </button>
         )}
       </div>
       {ccMode ? (
-        <div className="mb-6 flex gap-3 rounded-[8px] bg-surface-2 p-4 text-[13.5px] leading-relaxed text-ink-2">
+        <div className="mb-6 flex gap-3 rounded-[16px] bg-surface-2 p-4 text-[13.5px] leading-relaxed text-ink-2">
           <Terminal className="mt-0.5 size-4 shrink-0 text-ink" />
           <span>
             Modo gratuito: o roteiro é escrito pelo <b>Claude Code</b>, com a sua assinatura do Claude, usando os mesmos dados e as mesmas validações. Faça o pedido aqui e depois, no Claude Code, diga <b>“{CC_PHRASE}”</b>. Para algo imediato, use o esqueleto rápido (sem IA).
@@ -236,7 +237,7 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
         </div>
       ) : (
         !aiEnabled && (
-          <div className="mb-6 flex gap-3 rounded-[8px] bg-warn/10 p-4 text-[13.5px] leading-relaxed text-ink">
+          <div className="mb-6 flex gap-3 rounded-[16px] bg-warn/10 p-4 text-[13.5px] leading-relaxed text-ink">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />
             <span>Sem ANTHROPIC_API_KEY o gerador roda em modo heurístico: escolhe tema, hook e estrutura pelos números e monta um esqueleto de cenas, mas não escreve fala nem justificativa em texto livre.</span>
           </div>
@@ -261,7 +262,7 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
             {(Object.keys(SCRIPT_CATEGORIES) as ScriptCategory[])
               .filter((c) => c !== "auto")
               .map((c) => (
-                <button key={c} onClick={() => setCategory(c)} aria-pressed={category === c} className={cn("h-8 rounded-[6px] px-3 text-[13px] transition-[background-color,color,transform] duration-150 active:scale-95", category === c ? "bg-accent font-medium text-on-accent" : "bg-accent-soft text-ink-2 hover:bg-active hover:text-ink")}>
+                <button key={c} onClick={() => setCategory(c)} aria-pressed={category === c} className={cn("h-9 rounded-full px-4 text-[13.5px] transition-[background-color,color,transform] duration-150 active:scale-95", category === c ? "bg-accent font-medium text-on-accent" : "bg-accent-soft text-ink-2 hover:bg-active hover:text-ink")}>
                   {SCRIPT_CATEGORIES[c]}
                 </button>
               ))}
@@ -272,7 +273,7 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
             value={theme}
             onChange={(e) => setTheme(e.target.value)}
             placeholder="Ex.: lançamento da bota de inverno para quem trabalha em pé"
-            className="h-9 w-full rounded-[6px] bg-surface px-3 text-[13.5px] ring-1 ring-hairline outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]"
+            className="h-11 w-full rounded-[14px] bg-surface-2 px-3.5 text-[14px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]"
             aria-label="Tema livre"
           />
         )}
@@ -294,7 +295,7 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
         <div className="grid gap-4 sm:grid-cols-2">
           <label>
             <span className={label}>Tom</span>
-            <select value={tone} onChange={(e) => setTone(e.target.value as Tone)} className="h-9 w-full rounded-[6px] bg-surface px-2.5 text-[13px] ring-1 ring-hairline">
+            <select value={tone} onChange={(e) => setTone(e.target.value as Tone)} className="h-11 w-full rounded-[14px] bg-surface-2 px-3 text-[14px]">
               {Object.entries(TONES).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -304,7 +305,7 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
           </label>
           <label>
             <span className={label}>Duração</span>
-            <select value={duration} onChange={(e) => setDuration(e.target.value)} className="h-9 w-full rounded-[6px] bg-surface px-2.5 text-[13px] ring-1 ring-hairline">
+            <select value={duration} onChange={(e) => setDuration(e.target.value)} className="h-11 w-full rounded-[14px] bg-surface-2 px-3 text-[14px]">
               <option value="auto">Recomendada pelos dados</option>
               {[10, 15, 20, 30, 45, 60].map((d) => (
                 <option key={d} value={d}>
@@ -321,7 +322,7 @@ function GeneratorForm({ initial, onSubmit, onCancel, aiEnabled, ccMode, canGene
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
             placeholder="Ex.: Tênis Nuvem, R$ 249 em até 6x, frete grátis até domingo. Sem isso, o roteiro usa marcadores como [PREÇO]."
-            className="w-full resize-y rounded-[6px] bg-surface px-3 py-2 text-[13px] ring-1 ring-hairline outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]"
+            className="w-full resize-y rounded-[14px] bg-surface-2 px-3.5 py-2.5 text-[14px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-[var(--focus)]"
           />
         </label>
         <div className="flex items-center gap-3">
@@ -432,7 +433,7 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
   const byDecision = (d: string) => p?.decisions.find((x) => x.decision === d);
 
   return (
-    <article className="space-y-6">
+    <article className="space-y-14">
       {/* Cabeçalho */}
       <div>
         <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
@@ -457,10 +458,10 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
               }
             }}
             aria-label="Título do roteiro"
-            className="-ml-1.5 min-w-0 flex-1 resize-none rounded-[6px] bg-transparent px-1.5 [field-sizing:content] text-[28px] font-bold leading-tight tracking-[-0.025em] text-ink outline-none transition-colors hover:bg-hover focus:bg-hover md:text-[34px]"
+            className="-ml-1.5 min-w-0 flex-1 resize-none overflow-hidden rounded-[11px] bg-transparent px-1.5 [field-sizing:content] font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink outline-none transition-colors hover:bg-hover focus:bg-hover md:text-[46px]"
           />
           <Tip content={s.favorite ? "Remover dos favoritos" : "Favoritar"}>
-            <button onClick={() => patch({ favorite: !s.favorite })} className="mt-1.5 grid size-9 place-items-center rounded-[6px] transition-colors hover:bg-hover" aria-label={s.favorite ? "Remover dos favoritos" : "Favoritar"} aria-pressed={s.favorite}>
+            <button onClick={() => patch({ favorite: !s.favorite })} className="mt-1.5 grid size-9 place-items-center rounded-[11px] transition-colors hover:bg-hover" aria-label={s.favorite ? "Remover dos favoritos" : "Favoritar"} aria-pressed={s.favorite}>
               <motion.span key={String(s.favorite)} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 15 }}>
                 <Star className={cn("size-5", s.favorite ? "fill-[var(--band-breakout)] text-[var(--band-breakout)]" : "text-ink-3")} />
               </motion.span>
@@ -483,10 +484,10 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
                   </Button>
                 </Popover.Trigger>
                 <Popover.Portal>
-                  <Popover.Content sideOffset={6} align="start" className="menu-surface z-50 w-56 rounded-[8px] p-1">
+                  <Popover.Content sideOffset={6} align="start" className="menu-surface z-50 w-56 rounded-[16px] p-1">
                     {Object.entries(TONES).map(([k, v]) => (
                       <Popover.Close key={k} asChild>
-                        <button disabled={k === s.input.tone} onClick={() => onVariant({ kind: "tone", tone: k })} className="flex h-8 w-full items-center rounded-[6px] px-2.5 text-left text-[13px] hover:bg-hover disabled:text-ink-3">
+                        <button disabled={k === s.input.tone} onClick={() => onVariant({ kind: "tone", tone: k })} className="flex h-8 w-full items-center rounded-[11px] px-2.5 text-left text-[13px] hover:bg-hover disabled:text-ink-3">
                           {v} {k === s.input.tone && <span className="ml-auto text-[11px]">atual</span>}
                         </button>
                       </Popover.Close>
@@ -519,10 +520,10 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
       <Card className="overflow-hidden">
         <div className="grid gap-0 xl:grid-cols-[1.4fr_1fr]">
           <div className="p-6 md:p-8">
-            <div className="text-[13px] font-medium text-ink-3">Hook (0–3 s)</div>
-            <p className="mt-2 text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">“{o.onScreenHook}”</p>
+            <div className="text-[14px] text-ink-2">Texto na tela nos 3 primeiros segundos</div>
+            <p className="mt-3 text-balance font-display text-[32px] font-semibold leading-[1.06] tracking-[-0.03em] md:text-[40px] text-ink">“{o.onScreenHook}”</p>
             {o.spokenHook && (
-              <p className="mt-2 flex items-start gap-1.5 text-[14px] text-ink-2">
+              <p className="mt-5 flex items-start gap-2 text-[15px] text-ink-2">
                 <Mic className="mt-0.5 size-4 shrink-0 text-ink-3" />“{o.spokenHook}”
               </p>
             )}
@@ -559,37 +560,37 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
 
       {/* Cenas */}
       <section>
-        <SectionTitle hint="Proporção de tempo por cena">Roteiro cena a cena</SectionTitle>
-        <div className="mb-3 flex h-2.5 gap-[2px] overflow-hidden rounded-full">
+        <SectionTitle hint="Cada quadro mostra o texto que aparece na tela. Embaixo, o que filmar e o que falar.">Roteiro cena a cena</SectionTitle>
+        <div className="mb-5 flex h-3 gap-[3px] overflow-hidden rounded-full" aria-hidden>
           {o.scenes.map((c, i) => (
-            <motion.span key={i} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: i * 0.05, ...spring }} style={{ flexGrow: c.durationSec, transformOrigin: "left", background: c.role === "hook" ? "var(--band-breakout)" : c.role === "cta" ? "var(--band-below)" : "var(--surface-3)" }} title={`${BEAT_ROLES[c.role]} · ${c.durationSec}s`} />
+            <motion.span key={i} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: i * 0.05, ...spring }} style={{ flexGrow: c.durationSec, transformOrigin: "left", background: c.role === "hook" ? "var(--band-breakout)" : c.role === "cta" ? "var(--band-below)" : "var(--band-normal)" }} title={`${BEAT_ROLES[c.role]}, ${c.durationSec} s`} />
           ))}
         </div>
-        <ol className="space-y-3">
+        <ol className="grid gap-x-5 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">
           {o.scenes.map((c, i) => {
             const start = o.scenes.slice(0, i).reduce((a, x) => a + x.durationSec, 0);
             return (
-              <motion.li key={i} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-                <Card interactive className="grid gap-4 p-5 sm:grid-cols-[88px_1fr]">
-                  <div>
-                    <div className="text-[20px] font-semibold text-ink tabular">{i + 1}</div>
-                    <div className="text-[11.5px] text-ink-3 tabular">
-                      {start.toFixed(1)}–{(start + c.durationSec).toFixed(1)} s
-                    </div>
-                    <div className="mt-1 text-[11.5px] font-medium text-ink-2">{BEAT_ROLES[c.role]}</div>
+              <motion.li key={i} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ ...softSpring, delay: (i % 3) * 0.06 }}>
+                <div className="flex aspect-[4/5] flex-col justify-between rounded-[28px] bg-[#14100e] p-5 text-[#f7f3ee]">
+                  <div className="flex items-baseline justify-between text-[13px]">
+                    <span className="font-medium">{BEAT_ROLES[c.role]}</span>
+                    <span className="opacity-70 tabular">
+                      {start.toFixed(0)} a {(start + c.durationSec).toFixed(0)} s
+                    </span>
                   </div>
-                  <div className="grid gap-2.5 text-[13px] md:grid-cols-3">
-                    <Cell label="Plano de imagem">{c.shot}</Cell>
-                    <Cell label="Texto na tela">{c.onScreenText ? <span className="font-medium text-ink">“{c.onScreenText}”</span> : <span className="text-ink-3">—</span>}</Cell>
-                    <Cell label="Fala">{c.speech ? <span className="text-ink">“{c.speech}”</span> : <span className="text-ink-3">sem fala</span>}</Cell>
-                    {c.notes && <p className="text-[12px] text-ink-3 md:col-span-3">Nota: {c.notes}</p>}
-                  </div>
-                </Card>
+                  {c.onScreenText ? <p className="text-balance text-center font-display text-[24px] font-semibold leading-[1.12] tracking-[-0.02em]">{c.onScreenText}</p> : <p className="text-center text-[13px] opacity-60">Sem texto na tela</p>}
+                  <span className="text-[13px] opacity-70 tabular">Cena {i + 1}</span>
+                </div>
+                <div className="space-y-3 px-1 pt-4 text-[14px] leading-relaxed">
+                  <Cell label="Imagem">{c.shot}</Cell>
+                  <Cell label="Fala">{c.speech ? <span className="text-ink">“{c.speech}”</span> : <span className="text-ink-3">Sem fala</span>}</Cell>
+                  {c.notes && <Cell label="Nota">{c.notes}</Cell>}
+                </div>
               </motion.li>
             );
           })}
         </ol>
-        <p className="mt-2 text-[12px] text-ink-3 tabular">Soma das cenas: {total.toFixed(1)} s</p>
+        <p className="mt-6 text-[13px] text-ink-3 tabular">Soma das cenas: {total.toFixed(1)} s</p>
       </section>
 
       {/* Legenda */}
@@ -611,7 +612,7 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
       {/* Por quê */}
       {p && (
         <section>
-          <SectionTitle hint="Cada decisão com os números e os vídeos (do banco) que a sustentam">Por que este roteiro</SectionTitle>
+          <SectionTitle hint="Cada decisão com os números e os vídeos que a sustentam.">Por que este roteiro</SectionTitle>
           <Card className="space-y-8 p-6 md:p-8">
             <p className="max-w-[75ch] text-[15px] leading-[1.7] text-ink">{p.datasetReading}</p>
             <div className="space-y-6">
@@ -647,7 +648,7 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
                 </ul>
               </div>
             )}
-            <div className="rounded-[8px] bg-surface-2 p-5">
+            <div className="rounded-[16px] bg-surface-2 p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[14px] font-semibold">Expectativa de desempenho</span>
                 <Pill tone={p.expected.confidence === "alta" ? "good" : p.expected.confidence === "média" ? "neutral" : "warn"}>confiança {p.expected.confidence}</Pill>
@@ -668,7 +669,7 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
       {/* Evidências */}
       {ev && (
         <section>
-          <SectionTitle hint="Todos os vídeos citados existem no banco (validado no servidor). Clique para abrir.">Evidências citadas ({ev.items.length})</SectionTitle>
+          <SectionTitle hint="Todos os vídeos citados existem no banco. Clique para abrir.">Evidências citadas ({ev.items.length})</SectionTitle>
           <Card className="divide-y divide-hairline">
             {ev.items.map((e) => (
               <div key={e.videoId} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[13px]">
@@ -704,7 +705,7 @@ function ScriptView({ s, rows, family, onVariant, aiEnabled, owner }: { s: Scrip
           <SectionTitle>Outras versões</SectionTitle>
           <div className="flex flex-wrap gap-2">
             {family.map((f) => (
-              <Link key={f.id} href={`/scripts?id=${f.id}`} className="block-hover rounded-[8px] bg-surface px-3.5 py-2.5 text-[13px] ring-1 ring-hairline">
+              <Link key={f.id} href={`/scripts?id=${f.id}`} className="rounded-[20px] bg-surface px-4 py-3 text-[13px] shadow-sm transition-[transform,box-shadow] duration-300 hover:shadow-md active:scale-[0.97]">
                 <div className="font-medium text-ink">{f.title}</div>
                 <div className="text-ink-3">
                   {fmtAgo(f.createdAt)} · tom {TONES[f.input.tone].toLowerCase()}

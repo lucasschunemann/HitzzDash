@@ -50,33 +50,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeCtx.Provider value={{ pref, resolved, setPref }}>{children}</ThemeCtx.Provider>;
 }
 
-/** Botão compacto: alterna claro ↔ escuro com o ícone girando. */
-export function ThemeToggle({ className }: { className?: string }) {
-  const { resolved, setPref } = useTheme();
-  const dark = resolved === "dark";
-  return (
-    <button
-      onClick={() => setPref(dark ? "light" : "dark")}
-      className={cn("relative grid size-8 place-items-center overflow-hidden rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink active:scale-95", className)}
-      aria-label={dark ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
-      title={dark ? "Tema claro" : "Tema escuro"}
-    >
-      <AnimatePresence initial={false} mode="popLayout">
-        <motion.span
-          key={resolved}
-          initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
-          animate={{ rotate: 0, scale: 1, opacity: 1 }}
-          exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 420, damping: 26 }}
-          className="grid place-items-center"
-        >
-          {dark ? <Moon className="size-4" /> : <Sun className="size-4" />}
-        </motion.span>
-      </AnimatePresence>
-    </button>
-  );
-}
-
 const OPTIONS: { value: ThemePref; label: string; icon: ReactNode }[] = [
   { value: "system", label: "Sistema", icon: <Monitor className="size-3.5" /> },
   { value: "light", label: "Claro", icon: <Sun className="size-3.5" /> },
@@ -87,12 +60,12 @@ const OPTIONS: { value: ThemePref; label: string; icon: ReactNode }[] = [
 export function ThemeSegment() {
   const { pref, setPref } = useTheme();
   return (
-    <div role="radiogroup" aria-label="Tema" className="relative flex rounded-[7px] bg-hover p-0.5">
+    <div role="radiogroup" aria-label="Tema" className="relative flex rounded-full bg-accent-soft p-0.5">
       {OPTIONS.map((o) => {
         const on = pref === o.value;
         return (
-          <button key={o.value} role="radio" aria-checked={on} onClick={() => setPref(o.value)} title={o.label} className={cn("relative z-10 grid h-6 flex-1 place-items-center rounded-[5px] transition-colors", on ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
-            {on && <motion.span layoutId="theme-seg" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 -z-10 rounded-[5px] bg-surface shadow-sm ring-1 ring-hairline" />}
+          <button key={o.value} role="radio" aria-checked={on} onClick={() => setPref(o.value)} title={o.label} className={cn("relative z-10 grid h-8 flex-1 place-items-center rounded-full transition-colors", on ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
+            {on && <motion.span layoutId="theme-seg" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 -z-10 rounded-full bg-surface shadow-sm" />}
             {o.icon}
             <span className="sr-only">{o.label}</span>
           </button>
@@ -111,7 +84,7 @@ export function ThemePicker() {
         const on = pref === o.value;
         return (
           <button key={o.value} role="radio" aria-checked={on} onClick={() => setPref(o.value)} className="group text-left">
-            <div className={cn("relative aspect-[4/3] overflow-hidden rounded-[14px] ring-1 transition-all duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.98]", on ? "ring-2 ring-ink" : "ring-hairline-strong group-hover:ring-ink-3")}>
+            <div className={cn("relative aspect-[4/3] overflow-hidden rounded-[20px] ring-1 transition-all duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.98]", on ? "ring-2 ring-ink" : "ring-hairline-strong group-hover:ring-ink-3")}>
               {o.value === "system" ? (
                 <div className="flex size-full">
                   <Mini dark={false} />
@@ -140,8 +113,8 @@ export function ThemePicker() {
 }
 
 function Mini({ dark }: { dark: boolean }) {
-  const bg = dark ? "#191919" : "#ffffff";
-  const side = dark ? "#202020" : "#f8f8f7";
+  const bg = dark ? "#14100e" : "#f7f3ee";
+  const side = dark ? "#251f1b" : "#fffdfa";
   const line = dark ? "rgba(255,255,255,.14)" : "rgba(55,53,47,.12)";
   const ink = dark ? "rgba(255,255,255,.75)" : "rgba(47,46,43,.85)";
   return (

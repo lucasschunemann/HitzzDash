@@ -3,13 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { Maximize2, X, ChevronUp, ChevronDown } from "lucide-react";
 import type { VideoDetailData } from "@/server/detail";
 import { VideoDetail, VideoDetailSkeleton } from "./video-detail";
 import { useLive } from "./shell";
-import { Tip } from "./ui";
+import { softSpring, Tip } from "./ui";
+
+const round = "grid size-9 place-items-center rounded-full text-ink-2 transition-[background-color,color,transform,opacity] duration-300 hover:bg-hover hover:text-ink active:scale-90 disabled:pointer-events-none disabled:opacity-30";
 
 type Origin = { rect: DOMRect; thumb: string | null } | null;
 type PeekCtx = { open: (id: string, origin?: Origin, list?: string[]) => void };
@@ -23,6 +25,8 @@ export function PeekProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<VideoDetailData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { version } = useLive();
+  const drag = useDragControls();
+  const narrow = typeof window !== "undefined" && window.innerWidth < 768;
 
   const open = useCallback((vid: string, o?: Origin, l?: string[]) => {
     setOrigin(o ?? null);
@@ -99,34 +103,40 @@ export function PeekProvider({ children }: { children: ReactNode }) {
               </Dialog.Overlay>
               <Dialog.Content asChild forceMount aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}>
                 <motion.div
-                  initial={{ x: origin?.thumb ? 0 : 48, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  exit={{ x: 48, opacity: 0 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 36 }}
-                  className="fixed inset-x-0 bottom-0 top-[6vh] z-[61] flex flex-col overflow-hidden rounded-t-[16px] bg-bg shadow-[var(--shadow-lg)] md:inset-y-0 md:left-auto md:right-0 md:top-0 md:w-[min(680px,calc(100vw-72px))] md:rounded-none md:border-l md:border-hairline"
+                  initial={narrow ? { y: "100%" } : { x: origin?.thumb ? 60 : 120, opacity: 0, scale: 0.97 }}
+                  animate={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+                  exit={narrow ? { y: "100%" } : { x: 120, opacity: 0, scale: 0.97 }}
+                  transition={softSpring}
+                  drag={narrow ? "y" : false}
+                  dragControls={drag}
+                  dragListener={false}
+                  dragConstraints={{ top: 0, bottom: 0 }}
+                  dragElastic={{ top: 0, bottom: 1 }}
+                  onDragEnd={(_, i) => (i.offset.y > 140 || i.velocity.y > 600) && setId(null)}
+                  className="fixed inset-x-0 bottom-0 top-[6vh] z-[61] flex flex-col overflow-hidden rounded-t-[32px] bg-bg shadow-[var(--shadow-lg)] md:bottom-3 md:left-auto md:right-3 md:top-3 md:w-[min(700px,calc(100vw-72px))] md:origin-right md:rounded-[32px]"
                 >
-                  <div className="flex h-12 shrink-0 items-center gap-1 px-3">
-                    <div className="mx-auto h-1 w-9 rounded-full bg-hairline-strong md:hidden" aria-hidden />
+                  <div className="relative flex h-14 shrink-0 touch-none items-center gap-1 px-3 md:touch-auto" onPointerDown={(e) => narrow && drag.start(e)}>
+                    <div className="absolute left-1/2 top-2 h-1 w-9 -translate-x-1/2 rounded-full bg-hairline-strong md:hidden" aria-hidden />
                     <Dialog.Title className="sr-only">Detalhe do vídeo</Dialog.Title>
-                    <div className="hidden items-center gap-0.5 md:flex">
+                    <div className="flex items-center gap-0.5">
                       <Tip content="Anterior (↑ ou k)">
-                        <button disabled={idx <= 0} onClick={() => step(-1)} className="grid size-8 place-items-center rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30" aria-label="Vídeo anterior">
+                        <button disabled={idx <= 0} onClick={() => step(-1)} className={round} aria-label="Vídeo anterior">
                           <ChevronUp className="size-4" />
                         </button>
                       </Tip>
                       <Tip content="Próximo (↓ ou j)">
-                        <button disabled={idx < 0 || idx >= list.length - 1} onClick={() => step(1)} className="grid size-8 place-items-center rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30" aria-label="Próximo vídeo">
+                        <button disabled={idx < 0 || idx >= list.length - 1} onClick={() => step(1)} className={round} aria-label="Próximo vídeo">
                           <ChevronDown className="size-4" />
                         </button>
                       </Tip>
                     </div>
                     <div className="ml-auto flex items-center gap-0.5">
                       <Tip content="Abrir em página cheia">
-                        <Link href={`/videos/${encodeURIComponent(id)}`} onClick={() => setId(null)} className="grid size-8 place-items-center rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink" aria-label="Abrir em página cheia">
+                        <Link href={`/videos/${encodeURIComponent(id)}`} onClick={() => setId(null)} className={round} aria-label="Abrir em página cheia">
                           <Maximize2 className="size-4" />
                         </Link>
                       </Tip>
-                      <Dialog.Close className="grid size-8 place-items-center rounded-[6px] text-ink-2 transition-colors hover:bg-hover hover:text-ink" aria-label="Fechar (Esc)">
+                      <Dialog.Close className={round} aria-label="Fechar (Esc)">
                         <X className="size-4" />
                       </Dialog.Close>
                     </div>
@@ -135,7 +145,9 @@ export function PeekProvider({ children }: { children: ReactNode }) {
                     {error ? (
                       <p className="p-8 text-center text-[13px] text-bad">{error}</p>
                     ) : data && data.row.id === id ? (
-                      <VideoDetail data={data} compact heroRef={undefined} origin={origin} />
+                      <motion.div key={id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}>
+                        <VideoDetail data={data} compact origin={origin} />
+                      </motion.div>
                     ) : (
                       <VideoDetailSkeleton />
                     )}
@@ -176,9 +188,9 @@ export function FlyingThumb({ origin, targetRef, onDone }: { origin: Origin; tar
       src={origin.thumb}
       alt=""
       aria-hidden
-      initial={{ left: origin.rect.left, top: origin.rect.top, width: origin.rect.width, height: origin.rect.height, borderRadius: 12, opacity: 1 }}
-      animate={{ left: target.left, top: target.top, width: target.width, height: target.height, borderRadius: 14 }}
-      transition={{ type: "spring", stiffness: 340, damping: 34 }}
+      initial={{ left: origin.rect.left, top: origin.rect.top, width: origin.rect.width, height: origin.rect.height, borderRadius: 20, opacity: 1 }}
+      animate={{ left: target.left, top: target.top, width: target.width, height: target.height, borderRadius: 20 }}
+      transition={softSpring}
       onAnimationComplete={() => {
         if (done.current) return;
         done.current = true;
